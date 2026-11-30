@@ -15,6 +15,11 @@ import android.os.Looper
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.AudioManager
+import android.media.browse.MediaBrowser
+import android.widget.Toast
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
@@ -77,6 +82,51 @@ private fun sendMediaKey(context: Context, keyCode: Int) {
         val now = SystemClock.uptimeMillis()
         audio.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0))
         audio.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0))
+    }
+}
+
+private fun directTransport(controller: MediaController, keyCode: Int) {
+    val controls = controller.transportControls
+    when (keyCode) {
+        KeyEvent.KEYCODE_MEDIA_PLAY -> controls.play()
+        KeyEvent.KEYCODE_MEDIA_PAUSE -> controls.pause()
+        KeyEvent.KEYCODE_MEDIA_NEXT -> controls.skipToNext()
+        KeyEvent.KEYCODE_MEDIA_PREVIOUS -> controls.skipToPrevious()
+    }
+}
+
+/** Some players ignore transport calls but still honour media-button events. */
+private fun sendMediaButton(controller: MediaController, keyCode: Int): Boolean = runCatching {
+    val now = SystemClock.uptimeMillis()
+    val down = controller.dispatchMediaButtonEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0))
+    val up = controller.dispatchMediaButtonEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0))
+    down || up
+}.getOrDefault(false)
+
+/**
+ * Starts a player that has no live media session by connecting to its media browser service,
+ * which is how Android Auto and Bluetooth devices start playback without opening the app.
+ */
+private fun playViaBrowserService(context: Context, packageName: String, keyCode: Int) {
+    runCatching {
+        val service = context.packageManager.queryIntentServices(
+            Intent("android.media.browse.MediaBrowserService").setPackage(packageName), 0
+        ).firstOrNull()?.serviceInfo ?: return
+        val holder = arrayOfNulls<MediaBrowser>(1)
+        val callback = object : MediaBrowser.ConnectionCallback() {
+            override fun onConnected() {
+                val browser = holder[0] ?: return
+                runCatching { directTransport(MediaController(context, browser.sessionToken), keyCode) }
+                Handler(Looper.getMainLooper()).postDelayed({ runCatching { browser.disconnect() } }, 4000)
+            }
+
+            override fun onConnectionFailed() {
+                holder[0]?.let { runCatching { it.disconnect() } }
+            }
+        }
+        val browser = MediaBrowser(context, ComponentName(service.packageName, service.name), callback, null)
+        holder[0] = browser
+        browser.connect()
     }
 }
 
@@ -157,6 +207,11 @@ internal fun MusicPlayerWidget(
     val metadataState = remember { mutableStateOf<MediaMetadata?>(null) }
     val playbackState = remember { mutableStateOf<PlaybackState?>(null) }
     var accessGranted by remember { mutableStateOf(hasMediaAccess(context)) }
+    val scope = rememberCoroutineScope()
+    val musicPrefs = remember {
+        context.getSharedPreferences(SAMIO_PREFERENCES_NAME, Context.MODE_PRIVATE)
+    }
+    var lastPackage by remember { mutableStateOf(musicPrefs.getString("last_music_package", null)) }
     val callback = remember {
         object : MediaController.Callback() {
             override fun onMetadataChanged(metadata: MediaMetadata?) {
@@ -191,6 +246,12 @@ internal fun MusicPlayerWidget(
             }
             metadataState.value = next?.metadata
             playbackState.value = next?.playbackState
+            next?.packageName?.let { pkg ->
+                if (pkg != lastPackage) {
+                    lastPackage = pkg
+                    musicPrefs.edit().putString("last_music_package", pkg).apply()
+                }
+            }
         }
 
         val listener = MediaSessionManager.OnActiveSessionsChangedListener { sessions ->
@@ -285,10 +346,44 @@ internal fun MusicPlayerWidget(
         }
     }
 
-    // Transport buttons control the active session directly. Without one, a media key still
-    // starts or skips the last player in the background instead of opening its app.
-    fun transport(session: (MediaController) -> Unit, keyCode: Int) {
-        if (controller != null) runCatching { session(controller) } else sendMediaKey(context, keyCode)
+    fun snapshot(): String =
+        "${playbackState.value?.state}|${metadataState.value?.getString(MediaMetadata.METADATA_KEY_TITLE)}"
+
+    fun toast(message: String) {
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+
+    // Controls the active session directly. If the player does not react, retry through
+    // media-button events and then system media keys. With no session at all, try to start the
+    // last-used player in the background instead of opening its app.
+    fun transport(keyCode: Int) {
+        val active = controller
+        if (active == null) {
+            sendMediaKey(context, keyCode)
+            lastPackage?.let { playViaBrowserService(context, it, keyCode) }
+            scope.launch {
+                delay(1600)
+                if (controllerState.value == null) {
+                    toast(
+                        if (accessGranted) "Nothing started. Tap the song name to open your music app."
+                        else "Turn on notification access so Samio can control playback."
+                    )
+                }
+            }
+            return
+        }
+        val before = snapshot()
+        runCatching { directTransport(active, keyCode) }
+        scope.launch {
+            delay(900)
+            if (snapshot() != before) return@launch
+            sendMediaButton(active, keyCode)
+            delay(900)
+            if (snapshot() != before) return@launch
+            sendMediaKey(context, keyCode)
+            delay(900)
+            if (snapshot() == before) toast("This player didn't respond. Tap the song name to open it.")
+        }
     }
 
     Row(
@@ -344,20 +439,17 @@ internal fun MusicPlayerWidget(
             horizontalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             MusicControlButton(R.drawable.ic_symbol_skip_previous, "Previous", foreground) {
-                transport({ it.transportControls.skipToPrevious() }, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+                transport(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
             }
             MusicControlButton(
                 if (playing) R.drawable.ic_symbol_pause else R.drawable.ic_symbol_play_arrow,
                 if (playing) "Pause" else "Play",
                 foreground
             ) {
-                transport(
-                    { if (playing) it.transportControls.pause() else it.transportControls.play() },
-                    if (playing) KeyEvent.KEYCODE_MEDIA_PAUSE else KeyEvent.KEYCODE_MEDIA_PLAY
-                )
+                transport(if (playing) KeyEvent.KEYCODE_MEDIA_PAUSE else KeyEvent.KEYCODE_MEDIA_PLAY)
             }
             MusicControlButton(R.drawable.ic_symbol_skip_next, "Next", foreground) {
-                transport({ it.transportControls.skipToNext() }, KeyEvent.KEYCODE_MEDIA_NEXT)
+                transport(KeyEvent.KEYCODE_MEDIA_NEXT)
             }
         }
     }

@@ -56,7 +56,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.IOException
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -311,17 +310,17 @@ internal fun cropWallpaperToInternalStorage(
     context: Context,
     sourceUri: Uri,
     crop: WallpaperCropRect
-): Uri? {
+): Uri {
     val directory = File(context.filesDir, "wallpapers")
-    if (!directory.exists() && !directory.mkdirs()) return null
+    if (!directory.exists() && !directory.mkdirs()) error("cannot create wallpaper folder")
 
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     context.contentResolver.openInputStream(sourceUri)?.use { input ->
         BitmapFactory.decodeStream(input, null, bounds)
-    } ?: return null
+    } ?: error("cannot open the picked image")
     val sourceWidth = bounds.outWidth
     val sourceHeight = bounds.outHeight
-    if (sourceWidth <= 0 || sourceHeight <= 0) return null
+    if (sourceWidth <= 0 || sourceHeight <= 0) error("unreadable image size")
 
     val left = (crop.left.coerceIn(0f, 1f) * sourceWidth).roundToInt().coerceIn(0, sourceWidth - 1)
     val top = (crop.top.coerceIn(0f, 1f) * sourceHeight).roundToInt().coerceIn(0, sourceHeight - 1)
@@ -347,7 +346,7 @@ internal fun cropWallpaperToInternalStorage(
 
     val decoded: Bitmap = decodeCropRegion(
         context, sourceUri, android.graphics.Rect(left, top, right, bottom), sampleSize
-    ) ?: decodeCropFallback(context, sourceUri, crop) ?: return null
+    ) ?: decodeCropFallback(context, sourceUri, crop) ?: error("cannot decode the image")
 
     val output = if (decoded.width != outWidth || decoded.height != outHeight) {
         Bitmap.createScaledBitmap(decoded, outWidth, outHeight, true).also {
@@ -355,11 +354,10 @@ internal fun cropWallpaperToInternalStorage(
         }
     } else decoded
 
-    val temporaryFile = runCatching { File.createTempFile("wallpaper-", ".tmp", directory) }
-        .getOrNull() ?: return null
+    val temporaryFile = File.createTempFile("wallpaper-", ".tmp", directory)
     try {
         val bytes = ByteArrayOutputStream().use { stream ->
-            if (!output.compress(Bitmap.CompressFormat.JPEG, CROP_JPEG_QUALITY, stream)) return null
+            if (!output.compress(Bitmap.CompressFormat.JPEG, CROP_JPEG_QUALITY, stream)) error("cannot save the image")
             stream.toByteArray()
         }
         temporaryFile.writeBytes(bytes)
@@ -368,15 +366,13 @@ internal fun cropWallpaperToInternalStorage(
         while (target.exists()) {
             target = File(directory, "custom-wallpaper-${System.currentTimeMillis()}-${target.name.hashCode()}.img")
         }
-        if (!temporaryFile.renameTo(target)) return null
+        if (!temporaryFile.renameTo(target)) error("cannot store the cropped file")
         val targetUri = Uri.fromFile(target)
         if (decodeWallpaperForScreen(context, targetUri) == null) {
             runCatching { target.delete() }
-            return null
+            error("cropped image failed validation")
         }
         return targetUri
-    } catch (_: IOException) {
-        return null
     } finally {
         runCatching { temporaryFile.delete() }
         output.recycle()

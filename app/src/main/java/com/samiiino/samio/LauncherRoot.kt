@@ -226,8 +226,11 @@ internal fun SamioRoot() {
         val wasNewImage = pendingWallpaperCropIsNewImage
         wallpaperCropSaving = true
         scope.launch {
+            var cropFailure: Throwable? = null
             val cropped = withContext(Dispatchers.IO) {
-                runCatching { cropWallpaperToInternalStorage(context, source, cropRect) }.getOrNull()
+                runCatching { cropWallpaperToInternalStorage(context, source, cropRect) }
+                    .onFailure { cropFailure = it }
+                    .getOrNull()
             }
             wallpaperCropSaving = false
             pendingWallpaperCropUri = null
@@ -236,8 +239,9 @@ internal fun SamioRoot() {
             } else {
                 android.widget.Toast.makeText(
                     context,
-                    if (wasNewImage) "Couldn't crop this image. Using it uncropped."
-                    else "Couldn't crop the wallpaper. It was left unchanged.",
+                    (if (wasNewImage) "Couldn't crop this image (" else "Couldn't crop the wallpaper (") +
+                        (cropFailure?.message ?: cropFailure?.javaClass?.simpleName ?: "unknown error") +
+                        if (wasNewImage) "). Using it uncropped." else "). It was left unchanged.",
                     android.widget.Toast.LENGTH_LONG
                 ).show()
                 if (wasNewImage) commitWallpaper(source)
