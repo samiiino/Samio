@@ -1,4 +1,4 @@
-name: SamiX Nightly
+name: Samio Nightly
 # Run the complete required verification and produce an installable APK.
 
 on:
@@ -133,7 +133,7 @@ jobs:
             : "${KEY_ALIAS:?Missing GitHub secret KEY_ALIAS}"
             : "${KEYSTORE_PASSWORD:?Missing GitHub secret KEYSTORE_PASSWORD}"
             : "${KEY_PASSWORD:?Missing GitHub secret KEY_PASSWORD}"
-            KEYSTORE_FILE="$RUNNER_TEMP/samix-release.jks"
+            KEYSTORE_FILE="$RUNNER_TEMP/samio-release.jks"
             trap 'rm -f "$KEYSTORE_FILE"' EXIT
             printf '%s' "$KEYSTORE" | base64 --decode > "$KEYSTORE_FILE"
             test -s "$KEYSTORE_FILE"
@@ -146,7 +146,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: SamiX-Lint-Diagnostics-${{ github.run_number }}
+          name: Samio-Lint-Diagnostics-${{ github.run_number }}
           path: |
             app/build/reports/lint-results-release.sarif
             app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt
@@ -157,7 +157,7 @@ jobs:
         if: github.event_name != 'merge_group'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: SamiX-Nightly-${{ github.run_number }}
+          name: Samio-Nightly-${{ github.run_number }}
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 1

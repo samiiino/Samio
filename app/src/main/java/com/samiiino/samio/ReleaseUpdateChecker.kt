@@ -86,9 +86,9 @@ internal sealed interface UpdateCheckResult {
 
 internal object ReleaseUpdateChecker {
     private const val RELEASE_API_URL =
-        "https://api.github.com/repos/samiiino/SamiX/releases/latest"
+        "https://api.github.com/repos/samiiino/Samio/releases/latest"
     private const val RELEASE_PAGE_PREFIX =
-        "https://github.com/samiiino/SamiX/releases/tag/"
+        "https://github.com/samiiino/Samio/releases/tag/"
 
     suspend fun check(installedVersion: String): UpdateCheckResult = withContext(Dispatchers.IO) {
         try {

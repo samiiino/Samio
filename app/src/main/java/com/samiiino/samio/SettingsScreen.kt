@@ -1085,21 +1085,21 @@ internal fun SettingsScreen(
                                 "Source code for Samio.",
                                 "Open"
                             ) {
-                                openSystemPage(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/samiiino/SamiX")))
+                                openSystemPage(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/samiiino/Samio")))
                             }
                             SettingAction(
                                 "Report an issue",
                                 "Found a bug or have an idea? Open an issue on GitHub.",
                                 "Open"
                             ) {
-                                openSystemPage(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/samiiino/SamiX/issues")))
+                                openSystemPage(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/samiiino/Samio/issues")))
                             }
                             SettingAction(
                                 "Releases",
                                 "Download the latest Samio builds.",
                                 "Open"
                             ) {
-                                openSystemPage(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/samiiino/SamiX/releases")))
+                                openSystemPage(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/samiiino/Samio/releases")))
                             }
                             SettingAction(
                                 "Developer",
