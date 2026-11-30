@@ -16,6 +16,11 @@ import java.io.ByteArrayOutputStream
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -341,6 +346,8 @@ internal fun SamioRoot() {
             prefsStore.edit()
                 .putStringSet("favorite_packages", selectedSet.toMutableSet())
                 .putBoolean("onboarding_completed", true)
+                .remove(ONBOARDING_PAGE_KEY)
+                .remove(ONBOARDING_FAVORITES_KEY)
                 .apply()
             screen = LauncherScreen.HOME
         }
@@ -666,7 +673,29 @@ internal fun SamioRoot() {
         isDark = isDark,
         baseDensity = baseDensity
     ) { fontFamily ->
-        if (screen == LauncherScreen.ONBOARDING) {
+        // Smooth, cheap transitions between Home, Settings, Weather and Setup. Home/Apps/Widget
+        // share one group because the pager already animates between them.
+        val screenGroup = when (screen) {
+            LauncherScreen.ONBOARDING -> 0
+            LauncherScreen.SETTINGS -> 1
+            LauncherScreen.WEATHER -> 2
+            else -> 3
+        }
+        val fastTransitions = preferences.lowEndMode
+        AnimatedContent(
+            targetState = screenGroup,
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = {
+                val opening = targetState != 3 && initialState == 3
+                val enterMs = if (fastTransitions) 170 else 280
+                val exitMs = if (fastTransitions) 110 else 180
+                val shift = if (opening) 14 else -14
+                (fadeIn(tween(enterMs)) + slideInHorizontally(tween(enterMs)) { it / shift })
+                    .togetherWith(fadeOut(tween(exitMs)))
+            },
+            label = "samio-screens"
+        ) { group ->
+        if (group == 0) {
             WelcomeOnboardingScreen(
                 preferences = preferences,
                 onPreferencesChange = ::updatePreferences,
@@ -674,7 +703,7 @@ internal fun SamioRoot() {
                 favorites = favorites,
                 onFinish = ::finishOnboarding
             )
-        } else if (screen == LauncherScreen.SETTINGS) {
+        } else if (group == 1) {
             SettingsScreen(
                 preferences = preferences,
                 apps = apps,
@@ -776,7 +805,7 @@ internal fun SamioRoot() {
                 } },
                 onRestartLauncher = { (context as? Activity)?.recreate() }
             )
-        } else if (screen == LauncherScreen.WEATHER) {
+        } else if (group == 2) {
             WeatherScreen(
                 weatherUnit = preferences.weatherUnit,
                 cachedWeather = weatherForScreen ?: solarWeather,
@@ -976,6 +1005,7 @@ internal fun SamioRoot() {
                 }
                 }
             }
+        }
         }
         pendingWallpaperCropUri?.let { cropSource ->
             WallpaperCropScreen(

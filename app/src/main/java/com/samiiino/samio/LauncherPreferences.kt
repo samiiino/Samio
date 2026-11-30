@@ -3,6 +3,9 @@ package com.samiiino.samio
 import android.content.SharedPreferences
 
 internal const val SAMIO_PREFERENCES_NAME = "samio_preferences"
+internal const val CLOCK_SIZE_MIN = 24
+internal const val CLOCK_SIZE_MAX = 88
+internal const val CLOCK_SIZE_DEFAULT = 40
 
 internal data class LauncherPreferences(
     val themeMode: String = "system",
@@ -35,6 +38,11 @@ internal data class LauncherPreferences(
     val weatherUnit: String = "C",
     val timeFormat: String = "system",
     val clockStyle: String = "dot_matrix",
+    // Clock customisation. clockSize is in sp; 0 keeps the original size.
+    val clockSize: Int = 0,
+    val clockWeight: String = "light",
+    val clockAlign: String = "start",
+    val clockAccent: Boolean = false,
     val showSettingsButton: Boolean = true,
     val showMusic: Boolean = true,
     val hideSystemApps: Boolean = false,
@@ -93,6 +101,10 @@ internal data class LauncherPreferences(
             .putString("weather_unit", weatherUnit)
             .putString("time_format", timeFormat)
             .putString("clock_style", normalizeClockStyle(clockStyle))
+            .putInt("clock_size", normalizeClockSize(clockSize))
+            .putString("clock_weight", normalizeClockWeight(clockWeight))
+            .putString("clock_align", normalizeClockAlign(clockAlign))
+            .putBoolean("clock_accent", clockAccent)
             .putBoolean("show_settings_button", showSettingsButton)
             .putBoolean("show_music", showMusic)
             .putBoolean("hide_system_apps", hideSystemApps)
@@ -128,8 +140,22 @@ internal data class LauncherPreferences(
         }
 
         private fun normalizeClockStyle(value: String): String = when (value) {
-            "default", "compact", "date_focus", "split", "editorial", "digital", "vertical_stack", "binary_dot_minimal", "dual_bar", "text_clock" -> value
+            "default", "compact", "date_focus", "split", "editorial", "digital", "vertical_stack", "binary_dot_minimal", "dual_bar", "text_clock",
+            "bold_block", "serif", "terminal", "analog", "week_dots" -> value
             else -> "dot_matrix"
+        }
+
+        private fun normalizeClockSize(value: Int): Int =
+            if (value <= 0) 0 else value.coerceIn(CLOCK_SIZE_MIN, CLOCK_SIZE_MAX)
+
+        private fun normalizeClockWeight(value: String): String = when (value) {
+            "thin", "light", "normal", "medium", "bold" -> value
+            else -> "light"
+        }
+
+        private fun normalizeClockAlign(value: String): String = when (value) {
+            "start", "center", "end" -> value
+            else -> "start"
         }
 
         private fun normalizeFontMode(value: String): String = when (value) {
@@ -202,6 +228,10 @@ internal data class LauncherPreferences(
                 weatherUnit = normalizeWeatherUnit(p.getString("weather_unit", "C") ?: "C"),
                 timeFormat = normalizeTimeFormat(p.getString("time_format", "system") ?: "system"),
                 clockStyle = normalizeClockStyle(p.getString("clock_style", "dot_matrix") ?: "dot_matrix"),
+                clockSize = normalizeClockSize(p.getInt("clock_size", 0)),
+                clockWeight = normalizeClockWeight(p.getString("clock_weight", "light") ?: "light"),
+                clockAlign = normalizeClockAlign(p.getString("clock_align", "start") ?: "start"),
+                clockAccent = p.getBoolean("clock_accent", false),
                 showSettingsButton = p.getBoolean("show_settings_button", true),
                 showMusic = p.getBoolean("show_music", true),
                 hideSystemApps = p.getBoolean("hide_system_apps", false),

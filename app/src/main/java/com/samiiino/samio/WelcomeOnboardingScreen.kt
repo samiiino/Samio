@@ -53,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,6 +74,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 
 private const val ONBOARDING_MAX_FAVORITES = 6
 private const val ONBOARDING_LAST_PAGE = 4
+internal const val ONBOARDING_PAGE_KEY = "onboarding_page"
+internal const val ONBOARDING_FAVORITES_KEY = "onboarding_favorites"
 
 private val onboardingAccentOptions = listOf(
     "default", "blue", "green", "purple", "pink", "red", "orange", "yellow"
@@ -88,8 +91,25 @@ internal fun WelcomeOnboardingScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var page by remember { mutableStateOf(0) }
-    var selectedFavorites by remember { mutableStateOf(favorites.toSet()) }
+    // Onboarding progress is persisted. Choosing Samio as the default Home app makes Android
+    // relaunch the launcher (possibly as a fresh activity), which used to restart the setup.
+    val progressStore = remember {
+        context.getSharedPreferences(SAMIO_PREFERENCES_NAME, android.content.Context.MODE_PRIVATE)
+    }
+    var page by remember {
+        mutableStateOf(progressStore.getInt(ONBOARDING_PAGE_KEY, 0).coerceIn(0, ONBOARDING_LAST_PAGE))
+    }
+    var selectedFavorites by remember {
+        mutableStateOf(
+            progressStore.getStringSet(ONBOARDING_FAVORITES_KEY, null)?.toSet() ?: favorites.toSet()
+        )
+    }
+    LaunchedEffect(page) {
+        progressStore.edit().putInt(ONBOARDING_PAGE_KEY, page).apply()
+    }
+    LaunchedEffect(selectedFavorites) {
+        progressStore.edit().putStringSet(ONBOARDING_FAVORITES_KEY, selectedFavorites.toMutableSet()).apply()
+    }
     var query by remember { mutableStateOf("") }
     var isDefaultHome by remember { mutableStateOf(onboardingIsDefaultHome(context)) }
 
@@ -524,7 +544,9 @@ private fun WelcomePage() {
         Image(
             painter = painterResource(R.drawable.ic_launcher_monochrome),
             contentDescription = "Samio logo",
-            modifier = Modifier.size(80.dp)
+            modifier = Modifier.size(80.dp),
+            // The mask is white; tint it so it stays visible on the accent tile in every theme.
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(MaterialTheme.colorScheme.onPrimary)
         )
     }
     Spacer(Modifier.height(28.dp))

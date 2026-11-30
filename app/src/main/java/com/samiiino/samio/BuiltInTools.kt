@@ -35,9 +35,13 @@ internal const val EXTRA_BUILT_IN_TOOL = "com.samiiino.samio.BUILT_IN_TOOL"
 
 
 internal fun launchBuiltInTool(context: Context, tool: BuiltInTool) {
+    val options = runCatching {
+        android.app.ActivityOptions.makeCustomAnimation(context, R.anim.samio_open_enter, R.anim.samio_open_exit).toBundle()
+    }.getOrNull()
     context.startActivity(
         Intent(context, BuiltInToolActivity::class.java)
-            .putExtra(EXTRA_BUILT_IN_TOOL, tool.name)
+            .putExtra(EXTRA_BUILT_IN_TOOL, tool.name),
+        options
     )
 }
 

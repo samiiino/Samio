@@ -721,10 +721,53 @@ internal fun SettingsScreen(
                                     "vertical_stack" to "Vertical Stack",
                                     "binary_dot_minimal" to "Binary Dot Minimal",
                                     "dual_bar" to "Dual Bar Clock",
-                                    "text_clock" to "Text Clock"
+                                    "text_clock" to "Text Clock",
+                                    "bold_block" to "Bold Block",
+                                    "serif" to "Serif Classic",
+                                    "terminal" to "Terminal",
+                                    "analog" to "Analog Minimal",
+                                    "week_dots" to "Week Dots"
                                 ),
                                 description = "Choose how the clock and date look."
                             ) { onPreferencesChange(preferences.copy(clockStyle = it)) }
+                            SettingSlider(
+                                "Clock size",
+                                if (preferences.clockSize > 0) preferences.clockSize else CLOCK_SIZE_DEFAULT,
+                                CLOCK_SIZE_MIN..CLOCK_SIZE_MAX,
+                                "sp"
+                            ) { onPreferencesChange(preferences.copy(clockSize = it)) }
+                            ChoiceRow(
+                                "Clock weight",
+                                preferences.clockWeight,
+                                listOf(
+                                    "thin" to "Thin",
+                                    "light" to "Light",
+                                    "normal" to "Regular",
+                                    "medium" to "Medium",
+                                    "bold" to "Bold"
+                                ),
+                                description = "How heavy the clock digits look."
+                            ) { onPreferencesChange(preferences.copy(clockWeight = it)) }
+                            ChoiceRow(
+                                "Clock alignment",
+                                preferences.clockAlign,
+                                listOf("start" to "Left", "center" to "Centre", "end" to "Right"),
+                                description = "Where the clock and date sit on Home."
+                            ) { onPreferencesChange(preferences.copy(clockAlign = it)) }
+                            SettingToggle(
+                                "Accent-coloured clock",
+                                "Use your accent colour for the clock instead of the text colour.",
+                                preferences.clockAccent
+                            ) { onPreferencesChange(preferences.copy(clockAccent = it)) }
+                            if (preferences.clockSize != 0 || preferences.clockWeight != "light" ||
+                                preferences.clockAlign != "start" || preferences.clockAccent
+                            ) {
+                                SettingAction("Reset clock look", "Back to the default size, weight and alignment.", "Reset") {
+                                    onPreferencesChange(
+                                        preferences.copy(clockSize = 0, clockWeight = "light", clockAlign = "start", clockAccent = false)
+                                    )
+                                }
+                            }
                             SettingToggle(
                                 "Show Settings button",
                                 "When hidden, long-press empty Home space to open Settings.",

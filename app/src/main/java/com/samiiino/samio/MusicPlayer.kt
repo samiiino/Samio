@@ -12,6 +12,25 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.AudioManager
+import android.net.Uri
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.KeyEvent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +59,85 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
+/** True when Samio may read active media sessions (needed for track info, cover art and controls). */
+private fun hasMediaAccess(context: Context): Boolean =
+    runCatching {
+        androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(context)
+            .contains(context.packageName)
+    }.getOrDefault(false)
+
+/**
+ * Sends a media key to whichever player is current. Works without notification access and
+ * without opening the music app, so the buttons still do something before access is granted.
+ */
+private fun sendMediaKey(context: Context, keyCode: Int) {
+    runCatching {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val now = SystemClock.uptimeMillis()
+        audio.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0))
+        audio.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0))
+    }
+}
+
+/** Decodes a small, square-friendly cover thumbnail. Never keeps full-size art in memory. */
+private fun loadCover(context: Context, metadata: MediaMetadata): ImageBitmap? {
+    val edge = if (PerformanceMode.lowEnd) 128 else 192
+    val raw = metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+        ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ART)
+        ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+    if (raw != null && !raw.isRecycled) {
+        val longest = maxOf(raw.width, raw.height)
+        if (longest <= edge) return raw.asImageBitmap()
+        val scale = edge.toFloat() / longest
+        return runCatching {
+            Bitmap.createScaledBitmap(
+                raw,
+                (raw.width * scale).toInt().coerceAtLeast(1),
+                (raw.height * scale).toInt().coerceAtLeast(1),
+                true
+            ).asImageBitmap()
+        }.getOrNull()
+    }
+    val uriText = metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
+        ?: metadata.getString(MediaMetadata.METADATA_KEY_ART_URI)
+        ?: metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
+        ?: return null
+    val uri = runCatching { Uri.parse(uriText) }.getOrNull() ?: return null
+    if (uri.scheme != "content" && uri.scheme != "file") return null
+    return runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= edge) sample *= 2
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            ?.asImageBitmap()
+    }.getOrNull()
+}
+
+@Composable
+private fun rememberCoverArt(metadata: MediaMetadata?): ImageBitmap? {
+    val context = LocalContext.current.applicationContext
+    // Key on the track and the art identity so repeated metadata updates do not reload the cover.
+    val signature = metadata?.let {
+        listOf(
+            it.getString(MediaMetadata.METADATA_KEY_TITLE),
+            it.getString(MediaMetadata.METADATA_KEY_ALBUM),
+            it.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI),
+            it.getString(MediaMetadata.METADATA_KEY_ART_URI),
+            it.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)?.let(System::identityHashCode),
+            it.getBitmap(MediaMetadata.METADATA_KEY_ART)?.let(System::identityHashCode),
+            it.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)?.let(System::identityHashCode)
+        ).joinToString("|")
+    }
+    return produceState<ImageBitmap?>(initialValue = null, signature) {
+        value = if (metadata == null) null else withContext(Dispatchers.Default) { loadCover(context, metadata) }
+    }.value
+}
+
 @Composable
 internal fun MusicPlayerWidget(
     modifier: Modifier = Modifier,
@@ -57,6 +155,7 @@ internal fun MusicPlayerWidget(
     val controllerState = remember { mutableStateOf<MediaController?>(null) }
     val metadataState = remember { mutableStateOf<MediaMetadata?>(null) }
     val playbackState = remember { mutableStateOf<PlaybackState?>(null) }
+    var accessGranted by remember { mutableStateOf(hasMediaAccess(context)) }
     val callback = remember {
         object : MediaController.Callback() {
             override fun onMetadataChanged(metadata: MediaMetadata?) {
@@ -109,6 +208,11 @@ internal fun MusicPlayerWidget(
         }
 
         fun refreshSessions() {
+            accessGranted = hasMediaAccess(context)
+            if (!accessGranted) {
+                useSessions(emptyList())
+                return
+            }
             try {
                 val sessions = manager.getActiveSessions(component)
                 if (!listening) {
@@ -123,6 +227,7 @@ internal fun MusicPlayerWidget(
             }
         }
 
+        // Only listen while the launcher is on screen; stop when it is not, to save battery and memory.
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> refreshSessions()
@@ -146,32 +251,72 @@ internal fun MusicPlayerWidget(
     val playing = playback?.state == PlaybackState.STATE_PLAYING
     val foreground = MaterialTheme.colorScheme.onBackground
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    val cover = rememberCoverArt(metadata)
     val title = metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
         ?: metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
         ?: "Nothing playing"
     val artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
         ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
-        ?: if (metadata == null) "Tap to open your music app" else "Unknown artist"
+        ?: if (metadata == null) {
+            if (accessGranted) "Play something to control it here" else "Tap to allow track info and cover"
+        } else "Unknown artist"
+    val needsAccess = metadata == null && !accessGranted
+
+    fun openPlayerApp() {
+        val openedActivePlayer = controller?.packageName?.let { packageName ->
+            val launchIntent = runCatching {
+                context.packageManager.getLaunchIntentForPackage(packageName)
+            }.getOrNull()
+            launchIntent?.let { intent ->
+                runCatching {
+                    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }.isSuccess
+            } ?: false
+        } ?: false
+        if (!openedActivePlayer) onOpenMusicApp()
+    }
+
+    fun requestAccess() {
+        runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+    }
+
+    // Transport buttons control the active session directly. Without one, a media key still
+    // starts or skips the last player in the background instead of opening its app.
+    fun transport(session: (MediaController) -> Unit, keyCode: Int) {
+        if (controller != null) runCatching { session(controller) } else sendMediaKey(context, keyCode)
+    }
 
     Row(
-        modifier = modifier.fillMaxWidth().padding(vertical = 1.dp),
+        modifier = modifier.fillMaxWidth().padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(secondary.copy(alpha = 0.14f))
+                .clickable { if (needsAccess) requestAccess() else openPlayerApp() },
+            contentAlignment = Alignment.Center
+        ) {
+            if (cover != null) {
+                Image(
+                    bitmap = cover,
+                    contentDescription = "Album cover",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Text("♪", color = secondary, fontSize = 20.sp, lineHeight = 24.sp)
+            }
+        }
+
         Column(
-            modifier = Modifier.weight(1f).clickable {
-                val openedActivePlayer = controller?.packageName?.let { packageName ->
-                    val launchIntent = runCatching {
-                        context.packageManager.getLaunchIntentForPackage(packageName)
-                    }.getOrNull()
-                    launchIntent?.let { intent ->
-                        runCatching {
-                            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }.isSuccess
-                    } ?: false
-                } ?: false
-                if (!openedActivePlayer) onOpenMusicApp()
-            },
+            modifier = Modifier.weight(1f).clickable { if (needsAccess) requestAccess() else openPlayerApp() },
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
@@ -195,53 +340,40 @@ internal fun MusicPlayerWidget(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+            horizontalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-            Box(
-                modifier = Modifier.size(32.dp).clickable {
-                    if (controller != null) {
-                        runCatching { controller.transportControls.skipToPrevious() }
-                    } else {
-                        onOpenMusicApp()
-                    }
-                },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("‹", color = foreground, fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Light)
+            MusicControlButton(R.drawable.ic_symbol_skip_previous, "Previous", foreground) {
+                transport({ it.transportControls.skipToPrevious() }, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
             }
-            Box(
-                modifier = Modifier.size(32.dp).clickable {
-                    if (controller != null) {
-                        runCatching {
-                            if (playing) controller.transportControls.pause()
-                            else controller.transportControls.play()
-                        }
-                    } else {
-                        onOpenMusicApp()
-                    }
-                },
-                contentAlignment = Alignment.Center
+            MusicControlButton(
+                if (playing) R.drawable.ic_symbol_pause else R.drawable.ic_symbol_play_arrow,
+                if (playing) "Pause" else "Play",
+                foreground
             ) {
-                Icon(
-                    painter = painterResource(if (playing) R.drawable.ic_symbol_pause else R.drawable.ic_symbol_play_arrow),
-                    contentDescription = if (playing) "Pause" else "Play",
-                    tint = foreground,
-                    modifier = Modifier.size(LauncherIconTokens.compact)
+                transport(
+                    { if (playing) it.transportControls.pause() else it.transportControls.play() },
+                    if (playing) KeyEvent.KEYCODE_MEDIA_PAUSE else KeyEvent.KEYCODE_MEDIA_PLAY
                 )
             }
-            Box(
-                modifier = Modifier.size(32.dp).clickable {
-                    if (controller != null) {
-                        runCatching { controller.transportControls.skipToNext() }
-                    } else {
-                        onOpenMusicApp()
-                    }
-                },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("›", color = foreground, fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Light)
+            MusicControlButton(R.drawable.ic_symbol_skip_next, "Next", foreground) {
+                transport({ it.transportControls.skipToNext() }, KeyEvent.KEYCODE_MEDIA_NEXT)
             }
         }
+    }
+}
+
+@Composable
+private fun MusicControlButton(icon: Int, description: String, tint: Color, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = description,
+            tint = tint,
+            modifier = Modifier.size(LauncherIconTokens.compact)
+        )
     }
 }
 

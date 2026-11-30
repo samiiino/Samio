@@ -67,31 +67,48 @@ internal fun HomeHeader(
     val clockModifier = Modifier.clip(RoundedCornerShape(5.dp)).clickable(onClick = onOpenClock)
     val dateModifier = Modifier.clip(RoundedCornerShape(5.dp)).clickable(onClick = onOpenCalendar)
 
+    // Size, weight, colour and alignment are user options that apply to every style.
+    val clockSizeSp = (if (preferences.clockSize > 0) preferences.clockSize else CLOCK_SIZE_DEFAULT).sp
+    val clockLineSp = clockSizeSp * (HomeDesign.clockLineHeight.value / HomeDesign.clockSize.value)
+    val clockWeight = when (preferences.clockWeight) {
+        "thin" -> FontWeight.ExtraLight
+        "normal" -> FontWeight.Normal
+        "medium" -> FontWeight.Medium
+        "bold" -> FontWeight.Bold
+        else -> FontWeight.Light
+    }
+    val clockColor = if (preferences.clockAccent) MaterialTheme.colorScheme.primary else primaryText
+    val horizontalAlignment = when (preferences.clockAlign) {
+        "center" -> Alignment.CenterHorizontally
+        "end" -> Alignment.End
+        else -> Alignment.Start
+    }
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = horizontalAlignment) {
     val locale = LocalConfiguration.current.locales[0]
     val day = today.format(DateTimeFormatter.ofPattern("EEEE", locale))
     val shortDate = today.format(DateTimeFormatter.ofPattern("EEEE, d MMM", locale))
     val month = today.format(DateTimeFormatter.ofPattern("MMMM", locale))
     when (preferences.clockStyle) {
         "compact" -> {
-            if (preferences.showClock) Text(timeText, color=primaryText, fontSize=HomeDesign.clockSize, lineHeight=HomeDesign.clockLineHeight, letterSpacing=(-0.6).sp, fontWeight=FontWeight.Light, fontFamily=dotMatrixFont, maxLines=1, softWrap=false, modifier=clockModifier)
+            if (preferences.showClock) Text(timeText, color=clockColor, fontSize=clockSizeSp, lineHeight=clockLineSp, letterSpacing=(-0.6).sp, fontWeight=clockWeight, fontFamily=dotMatrixFont, maxLines=1, softWrap=false, modifier=clockModifier)
             if (preferences.showDate) { Spacer(Modifier.height(4.dp)); Text(shortDate, color=secondaryText, fontSize=HomeDesign.dateSize, lineHeight=HomeDesign.dateLineHeight, fontFamily = fontFamily, maxLines=1, overflow=TextOverflow.Ellipsis, modifier=dateModifier) }
         }
         "date_focus" -> {
             if (preferences.showDate) {
                 Text(day.uppercase(locale), color=secondaryText, fontSize=HomeDesign.dateSize, lineHeight=HomeDesign.dateLineHeight, fontFamily = interFont, maxLines=1, modifier=dateModifier)
-                Text(today.dayOfMonth.toString(), color=primaryText, fontSize=HomeDesign.clockSize * 1.25f, lineHeight=HomeDesign.clockLineHeight * 1.2f, fontWeight=FontWeight.SemiBold, fontFamily = dotMatrixFont, maxLines=1, modifier=dateModifier)
+                Text(today.dayOfMonth.toString(), color=clockColor, fontSize=clockSizeSp * 1.25f, lineHeight=clockLineSp * 1.2f, fontWeight=FontWeight.SemiBold, fontFamily = dotMatrixFont, maxLines=1, modifier=dateModifier)
                 Text("$month ${today.year}", color=secondaryText, fontSize=HomeDesign.dateSize, lineHeight=HomeDesign.dateLineHeight, fontFamily = interFont, maxLines=1, modifier=dateModifier)
             }
             if (preferences.showClock) { Spacer(Modifier.height(4.dp)); Text(timeText, color=secondaryText, fontSize=HomeDesign.dateSize, lineHeight=HomeDesign.dateLineHeight, fontFamily = interFont, maxLines=1, modifier=clockModifier) }
         }
         "split" -> Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             if (preferences.showClock) Column {
-                Text(timeText, color=primaryText, fontSize=HomeDesign.clockSize, lineHeight=HomeDesign.clockLineHeight, letterSpacing=(-0.6).sp, fontWeight=FontWeight.Light, fontFamily = dotMatrixFont, maxLines=1, softWrap=false, modifier=clockModifier)
+                Text(timeText, color=clockColor, fontSize=clockSizeSp, lineHeight=clockLineSp, letterSpacing=(-0.6).sp, fontWeight=clockWeight, fontFamily = dotMatrixFont, maxLines=1, softWrap=false, modifier=clockModifier)
                 Text(day.uppercase(locale), color=secondaryText, fontSize=HomeDesign.dateSize, lineHeight=HomeDesign.dateLineHeight, fontFamily = interFont, maxLines=1, overflow=TextOverflow.Ellipsis)
             }
             if (preferences.showClock && preferences.showDate) Box(Modifier.width(1.dp).height(42.dp).background(secondaryText.copy(alpha=0.45f)))
             if (preferences.showDate) Column {
-                Text(today.dayOfMonth.toString(), color=primaryText, fontSize=HomeDesign.clockSize, lineHeight=HomeDesign.clockLineHeight, fontWeight=FontWeight.Light, fontFamily = dotMatrixFont, maxLines=1, modifier=dateModifier)
+                Text(today.dayOfMonth.toString(), color=clockColor, fontSize=clockSizeSp, lineHeight=clockLineSp, fontWeight=clockWeight, fontFamily = dotMatrixFont, maxLines=1, modifier=dateModifier)
                 Text(today.format(DateTimeFormatter.ofPattern("MMM yyyy", locale)).uppercase(locale), color=secondaryText, fontSize=HomeDesign.dateSize, lineHeight=HomeDesign.dateLineHeight, fontFamily = interFont, maxLines=1, overflow=TextOverflow.Ellipsis, modifier=dateModifier)
             }
         }
@@ -99,24 +116,24 @@ internal fun HomeHeader(
             if (preferences.showDate) {
                 Text(day.uppercase(locale), color=secondaryText, fontSize=HomeDesign.dateSize, lineHeight=HomeDesign.dateLineHeight, fontFamily = fontFamily, maxLines=1, modifier=dateModifier)
                 Text(month.uppercase(locale), color=secondaryText, fontSize=HomeDesign.dateSize, lineHeight=HomeDesign.dateLineHeight, fontFamily = fontFamily, maxLines=1, modifier=dateModifier)
-                Text(today.dayOfMonth.toString(), color=primaryText, fontSize=HomeDesign.clockSize * 1.35f, lineHeight=HomeDesign.clockLineHeight * 1.25f, fontWeight=FontWeight.Light, fontFamily = fontFamily, maxLines=1, modifier=dateModifier)
+                Text(today.dayOfMonth.toString(), color=clockColor, fontSize=clockSizeSp * 1.35f, lineHeight=clockLineSp * 1.25f, fontWeight=clockWeight, fontFamily = fontFamily, maxLines=1, modifier=dateModifier)
                 Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     Text(today.year.toString(), color=secondaryText, fontSize=HomeDesign.dateSize, lineHeight=HomeDesign.dateLineHeight, fontFamily = fontFamily)
-                    if (preferences.showClock) Text(timeText, color=primaryText, fontSize=HomeDesign.dateSize, lineHeight=HomeDesign.dateLineHeight, fontFamily = fontFamily, modifier=clockModifier)
+                    if (preferences.showClock) Text(timeText, color=clockColor, fontSize=HomeDesign.dateSize, lineHeight=HomeDesign.dateLineHeight, fontFamily = fontFamily, modifier=clockModifier)
                 }
-            } else if (preferences.showClock) Text(timeText, color=primaryText, fontSize=HomeDesign.clockSize, lineHeight=HomeDesign.clockLineHeight, fontWeight=FontWeight.Light, fontFamily = fontFamily, maxLines=1, modifier=clockModifier)
+            } else if (preferences.showClock) Text(timeText, color=clockColor, fontSize=clockSizeSp, lineHeight=clockLineSp, fontWeight=clockWeight, fontFamily = fontFamily, maxLines=1, modifier=clockModifier)
         }
         "digital" -> {
             if (preferences.showDate) Text(shortDate.uppercase(locale), color=secondaryText, fontSize=HomeDesign.dateSize, lineHeight=HomeDesign.dateLineHeight, fontFamily = fontFamily, maxLines=1, overflow=TextOverflow.Ellipsis, modifier=dateModifier)
-            if (preferences.showClock) { Spacer(Modifier.height(4.dp)); Box(Modifier.fillMaxWidth(HomeDesign.progressTrackWidth).height(1.dp).background(secondaryText.copy(alpha=0.45f))); Spacer(Modifier.height(4.dp)); Text(timeText, color=primaryText, fontSize=HomeDesign.clockSize, lineHeight=HomeDesign.clockLineHeight, letterSpacing=(-0.6).sp, fontWeight=FontWeight.Light, fontFamily = geistMonoFont, maxLines=1, softWrap=false, modifier=clockModifier); Spacer(Modifier.height(4.dp)); Box(Modifier.fillMaxWidth(HomeDesign.progressTrackWidth).height(1.dp).background(secondaryText.copy(alpha=0.45f))) }
+            if (preferences.showClock) { Spacer(Modifier.height(4.dp)); Box(Modifier.fillMaxWidth(HomeDesign.progressTrackWidth).height(1.dp).background(secondaryText.copy(alpha=0.45f))); Spacer(Modifier.height(4.dp)); Text(timeText, color=clockColor, fontSize=clockSizeSp, lineHeight=clockLineSp, letterSpacing=(-0.6).sp, fontWeight=clockWeight, fontFamily = geistMonoFont, maxLines=1, softWrap=false, modifier=clockModifier); Spacer(Modifier.height(4.dp)); Box(Modifier.fillMaxWidth(HomeDesign.progressTrackWidth).height(1.dp).background(secondaryText.copy(alpha=0.45f))) }
         }
         "vertical_stack" -> {
             val hourPart = timeText.substringBefore(":").trim()
             val minutePart = timeText.substringAfter(":", "").take(2)
             if (preferences.showClock) {
                 Column(verticalArrangement = Arrangement.spacedBy(0.dp), modifier = clockModifier) {
-                    Text(hourPart, color = primaryText, fontSize = HomeDesign.clockSize * 1.15f, lineHeight = HomeDesign.clockLineHeight * 1.08f, letterSpacing = (-0.6).sp, fontWeight = FontWeight.Light, fontFamily = dotMatrixFont, maxLines = 1, softWrap = false)
-                    Text(minutePart, color = primaryText, fontSize = HomeDesign.clockSize * 1.15f, lineHeight = HomeDesign.clockLineHeight * 1.08f, letterSpacing = (-0.6).sp, fontWeight = FontWeight.Light, fontFamily = dotMatrixFont, maxLines = 1, softWrap = false)
+                    Text(hourPart, color = clockColor, fontSize = clockSizeSp * 1.15f, lineHeight = clockLineSp * 1.08f, letterSpacing = (-0.6).sp, fontWeight = clockWeight, fontFamily = dotMatrixFont, maxLines = 1, softWrap = false)
+                    Text(minutePart, color = clockColor, fontSize = clockSizeSp * 1.15f, lineHeight = clockLineSp * 1.08f, letterSpacing = (-0.6).sp, fontWeight = clockWeight, fontFamily = dotMatrixFont, maxLines = 1, softWrap = false)
                 }
             }
             if (preferences.showDate) { Spacer(Modifier.height(1.dp)); Text(shortDate, color = secondaryText, fontSize = HomeDesign.dateSize, lineHeight = HomeDesign.dateLineHeight, fontFamily = fontFamily, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = dateModifier) }
@@ -156,7 +173,7 @@ internal fun HomeHeader(
             val hourWord = numberWord(if (now.hour % 12 == 0) 12 else now.hour % 12)
             val minuteWord = numberWord(now.minute)
             if (preferences.showClock) {
-                Text(hourWord, color=primaryText, fontSize=HomeDesign.clockSize * 0.78f, lineHeight=HomeDesign.clockLineHeight * 0.82f, fontWeight=FontWeight.Medium, fontFamily=dotMatrixFont, maxLines=1, softWrap=false, modifier=clockModifier)
+                Text(hourWord, color=clockColor, fontSize=clockSizeSp * 0.78f, lineHeight=clockLineSp * 0.82f, fontWeight=FontWeight.Medium, fontFamily=dotMatrixFont, maxLines=1, softWrap=false, modifier=clockModifier)
             }
             if (preferences.showDate) {
                 Spacer(Modifier.height(1.dp))
@@ -164,14 +181,45 @@ internal fun HomeHeader(
             }
             if (preferences.showClock) {
                 Spacer(Modifier.height(1.dp))
-                Text(minuteWord, color=primaryText, fontSize=HomeDesign.clockSize * 0.78f, lineHeight=HomeDesign.clockLineHeight * 0.82f, fontWeight=FontWeight.Medium, fontFamily=dotMatrixFont, maxLines=1, softWrap=false, modifier=clockModifier)
+                Text(minuteWord, color=clockColor, fontSize=clockSizeSp * 0.78f, lineHeight=clockLineSp * 0.82f, fontWeight=FontWeight.Medium, fontFamily=dotMatrixFont, maxLines=1, softWrap=false, modifier=clockModifier)
+            }
+        }
+        "bold_block" -> {
+            if (preferences.showClock) Text(timeText, color=clockColor, fontSize=clockSizeSp * 1.1f, lineHeight=clockLineSp * 1.05f, letterSpacing=(-1.2).sp, fontWeight=FontWeight.SemiBold, fontFamily = interFont, maxLines=1, softWrap=false, modifier=clockModifier)
+            if (preferences.showDate) Text(shortDate.uppercase(locale), color=secondaryText, fontSize=HomeDesign.dateSize * 0.85f, lineHeight=HomeDesign.dateLineHeight, letterSpacing=1.6.sp, fontFamily = interFont, maxLines=1, overflow=TextOverflow.Ellipsis, modifier=dateModifier)
+        }
+        "serif" -> {
+            if (preferences.showClock) Text(timeText, color=clockColor, fontSize=clockSizeSp, lineHeight=clockLineSp, fontWeight=clockWeight, fontFamily = FontFamily.Serif, maxLines=1, softWrap=false, modifier=clockModifier)
+            if (preferences.showDate) Text(dateText, color=secondaryText, fontSize=HomeDesign.dateSize, lineHeight=HomeDesign.dateLineHeight, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontFamily = FontFamily.Serif, maxLines=1, overflow=TextOverflow.Ellipsis, modifier=dateModifier)
+        }
+        "terminal" -> {
+            if (preferences.showClock) Text("> $timeText", color=clockColor, fontSize=clockSizeSp * 0.8f, lineHeight=clockLineSp * 0.85f, fontWeight=clockWeight, fontFamily = geistMonoFont, maxLines=1, softWrap=false, modifier=clockModifier)
+            if (preferences.showDate) Text("# " + today.format(DateTimeFormatter.ofPattern("EEE d MMM yyyy", locale)).lowercase(locale), color=secondaryText, fontSize=HomeDesign.dateSize * 0.85f, lineHeight=HomeDesign.dateLineHeight, fontFamily = geistMonoFont, maxLines=1, overflow=TextOverflow.Ellipsis, modifier=dateModifier)
+        }
+        "analog" -> {
+            if (preferences.showClock) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                AnalogClock(hour = now.hour, minute = now.minute, size = (clockSizeSp.value * 2f).dp, lineColor = clockColor, accentColor = MaterialTheme.colorScheme.primary, modifier = clockModifier)
+                Column {
+                    Text(timeText, color = clockColor, fontSize = clockSizeSp * 0.5f, lineHeight = clockLineSp * 0.55f, fontWeight = clockWeight, fontFamily = interFont, maxLines = 1, softWrap = false)
+                    if (preferences.showDate) Text(shortDate, color = secondaryText, fontSize = HomeDesign.dateSize, lineHeight = HomeDesign.dateLineHeight, fontFamily = fontFamily, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = dateModifier)
+                }
+            } else if (preferences.showDate) Text(shortDate, color = secondaryText, fontSize = HomeDesign.dateSize, lineHeight = HomeDesign.dateLineHeight, fontFamily = fontFamily, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = dateModifier)
+        }
+        "week_dots" -> {
+            if (preferences.showClock) Text(timeText, color=clockColor, fontSize=clockSizeSp, lineHeight=clockLineSp, letterSpacing=(-0.6).sp, fontWeight=clockWeight, fontFamily = fontFamily, maxLines=1, softWrap=false, modifier=clockModifier)
+            if (preferences.showDate) {
+                Spacer(Modifier.height(4.dp))
+                WeekDots(todayIndex = today.dayOfWeek.value - 1, activeColor = MaterialTheme.colorScheme.primary, inactiveColor = secondaryText.copy(alpha = 0.28f))
+                Spacer(Modifier.height(4.dp))
+                Text(shortDate, color=secondaryText, fontSize=HomeDesign.dateSize, lineHeight=HomeDesign.dateLineHeight, fontFamily = fontFamily, maxLines=1, overflow=TextOverflow.Ellipsis, modifier=dateModifier)
             }
         }
         else -> {
             if (preferences.showDate) Text(day.uppercase(locale), color=secondaryText, fontSize=HomeDesign.dateSize, lineHeight=HomeDesign.dateLineHeight, fontFamily = fontFamily, maxLines=1, overflow=TextOverflow.Ellipsis, modifier=dateModifier)
-            if (preferences.showClock) Text(timeText, color=primaryText, fontSize=HomeDesign.clockSize, lineHeight=HomeDesign.clockLineHeight, letterSpacing=(-0.6).sp, fontWeight=FontWeight.Light, fontFamily = fontFamily, maxLines=1, softWrap=false, modifier=clockModifier)
+            if (preferences.showClock) Text(timeText, color=clockColor, fontSize=clockSizeSp, lineHeight=clockLineSp, letterSpacing=(-0.6).sp, fontWeight=clockWeight, fontFamily = fontFamily, maxLines=1, softWrap=false, modifier=clockModifier)
             if (preferences.showDate) { Spacer(Modifier.height(HomeDesign.clockToDate)); Text(dateText, color=secondaryText, fontSize=HomeDesign.dateSize, lineHeight=HomeDesign.dateLineHeight, fontFamily = fontFamily, maxLines=1, overflow=TextOverflow.Ellipsis, modifier=dateModifier) }
         }
+    }
     }
     if (preferences.showYearProgress || preferences.showDayProgress) {
         Spacer(Modifier.height(HomeDesign.progressLineGap))
@@ -281,6 +329,44 @@ internal fun ProgressLine(
                     cap = androidx.compose.ui.graphics.StrokeCap.Butt
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun AnalogClock(hour: Int, minute: Int, size: androidx.compose.ui.unit.Dp, lineColor: Color, accentColor: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.width(size).height(size)) {
+        val r = this.size.minDimension / 2f
+        val c = Offset(this.size.width / 2f, this.size.height / 2f)
+        val stroke = 1.5.dp.toPx()
+        drawCircle(color = lineColor.copy(alpha = 0.55f), radius = r - stroke, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke))
+        // Four tick marks keep the face readable without a costly 12-mark dial.
+        listOf(0.0, 90.0, 180.0, 270.0).forEach { deg ->
+            val rad = Math.toRadians(deg - 90.0)
+            val dir = Offset(Math.cos(rad).toFloat(), Math.sin(rad).toFloat())
+            drawLine(lineColor.copy(alpha = 0.7f), c + dir * (r * 0.8f), c + dir * (r * 0.93f), strokeWidth = stroke)
+        }
+        val minuteAngle = Math.toRadians(minute * 6.0 - 90.0)
+        val hourAngle = Math.toRadians((hour % 12) * 30.0 + minute * 0.5 - 90.0)
+        val hourEnd = c + Offset(Math.cos(hourAngle).toFloat(), Math.sin(hourAngle).toFloat()) * (r * 0.5f)
+        val minuteEnd = c + Offset(Math.cos(minuteAngle).toFloat(), Math.sin(minuteAngle).toFloat()) * (r * 0.75f)
+        drawLine(lineColor, c, hourEnd, strokeWidth = stroke * 2f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawLine(accentColor, c, minuteEnd, strokeWidth = stroke * 1.4f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawCircle(color = accentColor, radius = stroke * 1.6f, center = c)
+    }
+}
+
+@Composable
+private fun WeekDots(todayIndex: Int, activeColor: Color, inactiveColor: Color) {
+    Canvas(modifier = Modifier.width(88.dp).height(8.dp)) {
+        val radius = 3.dp.toPx()
+        val gap = (size.width - radius * 2 * 7) / 6f
+        for (i in 0 until 7) {
+            drawCircle(
+                color = if (i == todayIndex) activeColor else inactiveColor,
+                radius = if (i == todayIndex) radius * 1.15f else radius,
+                center = Offset(radius + i * (radius * 2 + gap), size.height / 2f)
+            )
         }
     }
 }
