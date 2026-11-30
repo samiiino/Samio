@@ -2,7 +2,7 @@
 <resources>
     <attr name="colorControlNormal" format="color" />
 
-    <style name="Theme.dislauncher" parent="android:style/Theme.Material.Light.NoActionBar">
+    <style name="Theme.samio" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowBackground">#F2F2F2</item>

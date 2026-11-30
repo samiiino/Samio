@@ -117,7 +117,7 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -n "$AAPT"
           BADGING="$("$AAPT" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -Fq "package: name='com.insomdroid.dislauncher'"
+          printf '%s\n' "$BADGING" | grep -Fq "package: name='com.samiiino.samio'"
           printf '%s\n' "$BADGING" | grep -Fq "versionName='$EXPECTED_VERSION'"
           printf '%s\n' "$BADGING" | grep -Fq "sdkVersion:'26'"
           printf '%s\n' "$BADGING" | grep -Fq "targetSdkVersion:'36'"

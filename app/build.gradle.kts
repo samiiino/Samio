@@ -79,11 +79,11 @@ val prepareChangelogAsset by tasks.registering(Copy::class) {
 }
 
 android {
-    namespace = "com.insomdroid.dislauncher"
+    namespace = "com.samiiino.samio"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.insomdroid.dislauncher"
+        applicationId = "com.samiiino.samio"
         minSdk = 26
         targetSdk = 36
         // Keep literal release values here so F-Droid can discover them without evaluating Gradle.

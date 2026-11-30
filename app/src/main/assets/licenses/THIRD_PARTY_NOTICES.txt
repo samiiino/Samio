@@ -1,5 +1,5 @@
 THIRD-PARTY SOFTWARE NOTICES
-Dislauncher — dependency-license review for release 1.3.3
+Samio — dependency-license review for release 1.3.3
 =========================================================
 
 This notice file records the third-party library families identified in the

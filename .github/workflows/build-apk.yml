@@ -9,7 +9,7 @@ on:
     paths:
       - 'app/**'
       - 'CHANGELOG.md'
-      - 'Screenshot/Minimalist Dislauncher Logo on Black.png'
+      - 'Screenshot/Minimalist Samio Logo on Black.png'
       - 'gradle/**'
       - 'gradlew'
       - 'gradlew.bat'
@@ -23,7 +23,7 @@ on:
     paths:
       - 'app/**'
       - 'CHANGELOG.md'
-      - 'Screenshot/Minimalist Dislauncher Logo on Black.png'
+      - 'Screenshot/Minimalist Samio Logo on Black.png'
       - 'gradle/**'
       - 'gradlew'
       - 'gradlew.bat'

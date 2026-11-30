@@ -3,7 +3,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Monochrome mask: a bold, rounded "S" for SamiUI, drawn as one thick stroke. -->
+    <!-- Monochrome mask: a bold, rounded "S" for Samio, drawn as one thick stroke. -->
     <path
         android:strokeColor="#FFFFFFFF"
         android:strokeWidth="11"

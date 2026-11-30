@@ -1,4 +1,4 @@
-<!-- Material Symbols Outlined: notifications. Source: google/material-design-icons, Apache-2.0. Modified by Dislauncher: removed source tint so Compose can apply semantic theme colors. -->
+<!-- Material Symbols Outlined: notifications. Source: google/material-design-icons, Apache-2.0. Modified by Samio: removed source tint so Compose can apply semantic theme colors. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

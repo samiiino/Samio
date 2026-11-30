@@ -1,6 +1,6 @@
 # CI Speed and Reliability Guidelines
 
-This document preserves the source instructions supplied for this repository and records how they apply to Dislauncher.
+This document preserves the source instructions supplied for this repository and records how they apply to Samio.
 
 ## Original source text
 
@@ -33,9 +33,9 @@ The tools above are defaults; you need a measured reason to keep an old one. Bef
 
 One small PR per change, with before and after numbers from real runs. Do everything you can without me first; bring anything that needs an account, a secret or a bigger bill as one list with expected monthly cost. End with total CI time and cost, before and after.
 
-## Dislauncher-specific application
+## Samio-specific application
 
-Dislauncher is an Android/Kotlin/Jetpack Compose project built with Gradle. The Bun, TypeScript, Node.js, node_modules, Vitest, and TypeScript-specific commands above do not apply and must not be added to this Android build.
+Samio is an Android/Kotlin/Jetpack Compose project built with Gradle. The Bun, TypeScript, Node.js, node_modules, Vitest, and TypeScript-specific commands above do not apply and must not be added to this Android build.
 
 The equivalent principles for this repository are:
 

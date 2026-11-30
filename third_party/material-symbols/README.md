@@ -1,6 +1,6 @@
 # Material Symbols Outlined
 
-Dislauncher uses selected Android VectorDrawable assets from Google's official Material Symbols Outlined collection.
+Samio uses selected Android VectorDrawable assets from Google's official Material Symbols Outlined collection.
 
 - Source: https://github.com/google/material-design-icons
 - Style: Material Symbols Outlined
