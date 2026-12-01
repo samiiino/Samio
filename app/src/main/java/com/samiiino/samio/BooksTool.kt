@@ -13,6 +13,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -683,12 +686,13 @@ private fun rasterizePdfPage(
     cacheKey: String,
     pageIndex: Int,
     maxDimension: Float,
-    cache: Boolean
+    cache: Boolean,
+    maxPixelsOverride: Long? = null
 ): Bitmap {
     descriptor.use { pdfDescriptor ->
         PdfRenderer(pdfDescriptor).use { renderer ->
             renderer.openPage(pageIndex.coerceIn(0, renderer.pageCount - 1)).use { page ->
-                val maxPixels = if (maxDimension <= 300f) 160_000L else 2_000_000L
+                val maxPixels = maxPixelsOverride ?: if (maxDimension <= 300f) 160_000L else if (PerformanceMode.lowEnd) 1_400_000L else 2_000_000L
                 val dimensionScale = if (maxDimension <= 300f) {
                     minOf(maxDimension / page.width, maxDimension / page.height)
                 } else {
@@ -710,6 +714,45 @@ private fun rasterizePdfPage(
     }
 }
 
+/** Same as OpenDocument, but also requests write access so an edited PDF can overwrite its source. */
+private class OpenBookDocument : ActivityResultContracts.OpenDocument() {
+    override fun createIntent(context: Context, input: Array<String>): android.content.Intent =
+        super.createIntent(context, input).addFlags(
+            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+        )
+}
+
+private fun invalidatePdfBook(context: Context, book: BookEntry) {
+    bookContentCache.remove("${book.id}:${book.uri}")
+    bookCoverCache.remove("${book.id}:${book.uri}")
+    val digest = bookCacheDigest(Uri.parse(book.uri))
+    val pdfPath = File(context.cacheDir, "book_$digest.pdf").absolutePath
+    pdfPageCache.snapshot().keys
+        .filter { it.startsWith("$pdfPath:") || it.startsWith("${book.uri}:") }
+        .forEach(pdfPageCache::remove)
+    context.cacheDir.listFiles().orEmpty()
+        .filter { it.name.startsWith("book_$digest.") }
+        .forEach { it.delete() }
+}
+
+private fun renderPdfPageSharp(context: Context, content: BookContent, pageIndex: Int): Bitmap {
+    val descriptor = if (content.pdfFile != null) {
+        android.os.ParcelFileDescriptor.open(content.pdfFile, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+    } else {
+        context.contentResolver.openFileDescriptor(Uri.parse(requireNotNull(content.pdfUri)), "r")
+            ?: error("Unable to open PDF document")
+    }
+    val lowEnd = PerformanceMode.lowEnd
+    return rasterizePdfPage(
+        descriptor, "sharp", pageIndex,
+        if (lowEnd) 1500f else 2200f,
+        cache = false,
+        maxPixelsOverride = if (lowEnd) 2_400_000L else 4_500_000L
+    )
+}
+
 @Composable
 internal fun BooksTool(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -726,6 +769,12 @@ internal fun BooksTool(onBack: () -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var pdfBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var zoom by remember { mutableStateOf(1f) }
+    var panX by remember { mutableStateOf(0f) }
+    var panY by remember { mutableStateOf(0f) }
+    var sharpBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var showEditor by remember { mutableStateOf(false) }
+    var reloadKey by remember { mutableStateOf(0) }
     var pendingDelete by remember { mutableStateOf<BookEntry?>(null) }
     var gridView by remember {
         mutableStateOf(
@@ -740,7 +789,7 @@ internal fun BooksTool(onBack: () -> Unit) {
     var sortByTitle by remember { mutableStateOf(false) }
     var pinnedOnly by remember { mutableStateOf(false) }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val picker = rememberLauncherForActivityResult(OpenBookDocument()) { uri ->
         if (uri != null) {
             val name = displayName(context, uri)
             val type = bookType(name)
@@ -748,10 +797,17 @@ internal fun BooksTool(onBack: () -> Unit) {
                 error = "Choose an EPUB, PDF, or TXT file."
             } else {
                 if (uri.scheme == "content") {
-                    runCatching {
-                        context.contentResolver.takePersistableUriPermission(
-                            uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        )
+                    val readWrite = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    val gotWrite = runCatching {
+                        context.contentResolver.takePersistableUriPermission(uri, readWrite)
+                    }.isSuccess
+                    if (!gotWrite) {
+                        runCatching {
+                            context.contentResolver.takePersistableUriPermission(
+                                uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            )
+                        }
                     }
                 }
                 val existing = books.firstOrNull { it.uri == uri.toString() }
@@ -770,7 +826,7 @@ internal fun BooksTool(onBack: () -> Unit) {
         writeBookLibrary(context, books)
     }
 
-    LaunchedEffect(selectedBook?.id) {
+    LaunchedEffect(selectedBook?.id, reloadKey) {
         val book = selectedBook
         if (book == null) {
             loading = false
@@ -848,6 +904,25 @@ internal fun BooksTool(onBack: () -> Unit) {
                 content.pdfUri?.let { renderPdfPage(context, Uri.parse(it), currentPage) }
                     ?: renderPdfPage(requireNotNull(content.pdfFile), currentPage)
             }.getOrNull()
+        }
+    }
+
+    LaunchedEffect(currentPage, selectedBook?.id) {
+        zoom = 1f
+        panX = 0f
+        panY = 0f
+    }
+
+    // Re-render the page at a higher resolution only after the reader has settled on a zoom
+    // level, so pinching stays smooth on slow devices.
+    val zoomedIn = zoom > 1.4f
+    LaunchedEffect(currentPage, selectedBook?.id, zoomedIn, bookContent?.pdfFile, bookContent?.pdfUri) {
+        sharpBitmap = null
+        val content = bookContent ?: return@LaunchedEffect
+        if (!zoomedIn || (content.pdfFile == null && content.pdfUri == null)) return@LaunchedEffect
+        delay(280)
+        sharpBitmap = withContext(Dispatchers.IO) {
+            runCatching { renderPdfPageSharp(context, content, currentPage) }.getOrNull()
         }
     }
 
@@ -1057,6 +1132,37 @@ internal fun BooksTool(onBack: () -> Unit) {
         }
     } else {
         val book = readerBook
+        val editorContent = bookContent
+        if (showEditor && book.type == "pdf" && editorContent != null &&
+            (editorContent.pdfFile != null || editorContent.pdfUri != null)
+        ) {
+            PdfEditorScreen(
+                title = book.title,
+                pdfFile = editorContent.pdfFile,
+                pdfUri = editorContent.pdfUri,
+                originalUri = book.uri,
+                onClose = { showEditor = false },
+                onSavedCopy = { newUri, name ->
+                    runCatching {
+                        context.contentResolver.takePersistableUriPermission(
+                            newUri,
+                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        )
+                    }
+                    val added = books.firstOrNull { it.uri == newUri.toString() }
+                        ?: BookEntry(UUID.randomUUID().toString(), newUri.toString(), name.substringBeforeLast('.'), "pdf")
+                    if (books.none { it.uri == added.uri }) books = books + added
+                    writeBookLibrary(context, books)
+                    showEditor = false
+                },
+                onOverwritten = {
+                    invalidatePdfBook(context, book)
+                    showEditor = false
+                    reloadKey++
+                }
+            )
+        } else {
         BuiltInToolScaffold(
             header = {
                     BuiltInToolHeader(
@@ -1070,7 +1176,7 @@ internal fun BooksTool(onBack: () -> Unit) {
                             )
                         },
                         navigationIcon = {
-                            IconButton(onClick = { selectedBook = null; bookContent = null; pdfBitmap = null }) {
+                            IconButton(onClick = { selectedBook = null; bookContent = null; pdfBitmap = null; sharpBitmap = null; showEditor = false }) {
                                 Icon(painterResource(R.drawable.ic_symbol_arrow_back), contentDescription = "Library", tint = fg, modifier = Modifier.size(LauncherIconTokens.standard))
                             }
                         },
@@ -1095,12 +1201,45 @@ internal fun BooksTool(onBack: () -> Unit) {
             containerColor = bg
         ) {
             Column(Modifier.fillMaxSize()) {
+                val isPdfPage = book.type == "pdf"
                 Box(
-                    Modifier.weight(1f).fillMaxWidth().pointerInput(selectedBook?.id, currentPage) {
+                    Modifier.weight(1f).fillMaxWidth()
+                    .then(
+                        if (isPdfPage) Modifier.pointerInput(selectedBook?.id) {
+                            detectTransformGestures { centroid, pan, gestureZoom, _ ->
+                                val newZoom = (zoom * gestureZoom).coerceIn(1f, 5f)
+                                val ratio = newZoom / zoom
+                                val cx = centroid.x - size.width / 2f
+                                val cy = centroid.y - size.height / 2f
+                                // Keep the point under the fingers fixed while zooming, then pan.
+                                val limitX = (newZoom - 1f) * size.width / 2f
+                                val limitY = (newZoom - 1f) * size.height / 2f
+                                panX = (panX * ratio + (1f - ratio) * cx + pan.x).coerceIn(-limitX, limitX)
+                                panY = (panY * ratio + (1f - ratio) * cy + pan.y).coerceIn(-limitY, limitY)
+                                zoom = newZoom
+                            }
+                        } else Modifier
+                    )
+                    .pointerInput(selectedBook?.id, currentPage) {
                         detectTapGestures(
+                            onDoubleTap = { offset ->
+                                if (isPdfPage) {
+                                    if (zoom > 1.05f) {
+                                        zoom = 1f; panX = 0f; panY = 0f
+                                    } else {
+                                        val target = 2.5f
+                                        val limitX = (target - 1f) * size.width / 2f
+                                        val limitY = (target - 1f) * size.height / 2f
+                                        panX = ((1f - target) * (offset.x - size.width / 2f)).coerceIn(-limitX, limitX)
+                                        panY = ((1f - target) * (offset.y - size.height / 2f)).coerceIn(-limitY, limitY)
+                                        zoom = target
+                                    }
+                                }
+                            },
                             onTap = { offset ->
                                 val x = offset.x / size.width
                                 when {
+                                    zoom > 1.05f -> Unit
                                     x < 0.22f -> if (currentPage > 0) { pageDirection = -1; currentPage--; saveProgress(currentPage) }
                                     x > 0.78f -> {
                                         val lastPage = bookContent?.pages?.lastIndex ?: -1
@@ -1127,8 +1266,16 @@ internal fun BooksTool(onBack: () -> Unit) {
                             textAlign = TextAlign.Center
                         )
                         book.type == "pdf" && displayedPdfBitmap != null -> Image(
-                            bitmap = displayedPdfBitmap.asImageBitmap(), contentDescription = "PDF page ${currentPage + 1}",
-                            modifier = Modifier.fillMaxSize().padding(horizontal = BuiltInToolSpacing.space8, vertical = BuiltInToolSpacing.space12)
+                            bitmap = (sharpBitmap ?: displayedPdfBitmap).asImageBitmap(), contentDescription = "PDF page ${currentPage + 1}",
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = BuiltInToolSpacing.space8, vertical = BuiltInToolSpacing.space12)
+                                .graphicsLayer {
+                                    scaleX = zoom
+                                    scaleY = zoom
+                                    translationX = panX
+                                    translationY = panY
+                                }
                         )
                         else -> Box(Modifier.fillMaxSize()) {
                             Text(
@@ -1145,7 +1292,8 @@ internal fun BooksTool(onBack: () -> Unit) {
                     }
                 }
                 Text(
-                    "${currentPage + 1} / ${bookContent?.pages?.size ?: "—"}",
+                    "${currentPage + 1} / ${bookContent?.pages?.size ?: "—"}" +
+                        if (zoom > 1.05f) "  ·  ${"%.1f".format(zoom)}×" else "",
                     modifier = Modifier.fillMaxWidth().padding(bottom = BuiltInToolSpacing.space8),
                     color = fg.copy(alpha = 0.55f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center
                 )
@@ -1164,8 +1312,32 @@ internal fun BooksTool(onBack: () -> Unit) {
                             TextButton(onClick = { menuSection = "bookmarks"; showMenu = false }, modifier = Modifier.fillMaxWidth()) {
                                 Text("Bookmarks", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
                             }
-                            Text("Text size", style = MaterialTheme.typography.labelLarge)
-                            Slider(value = fontSize, onValueChange = { fontSize = it }, valueRange = 15f..30f)
+                            if (book.type == "pdf") {
+                                Text("Zoom", style = MaterialTheme.typography.labelLarge)
+                                Row(horizontalArrangement = Arrangement.spacedBy(BuiltInToolSpacing.space8), verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = {
+                                        val z = (zoom - 0.5f).coerceAtLeast(1f)
+                                        val ratio = z / zoom
+                                        panX *= ratio; panY *= ratio
+                                        zoom = z
+                                    }) { Text("−") }
+                                    Text("${"%.1f".format(zoom)}×", style = MaterialTheme.typography.bodyMedium)
+                                    TextButton(onClick = {
+                                        val z = (zoom + 0.5f).coerceAtMost(5f)
+                                        val ratio = z / zoom
+                                        panX *= ratio; panY *= ratio
+                                        zoom = z
+                                    }) { Text("+") }
+                                    TextButton(onClick = { zoom = 1f; panX = 0f; panY = 0f }) { Text("Reset") }
+                                }
+                                Text("Pinch or double-tap the page to zoom.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                TextButton(onClick = { showMenu = false; showEditor = true }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Edit PDF pages…", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+                                }
+                            } else {
+                                Text("Text size", style = MaterialTheme.typography.labelLarge)
+                                Slider(value = fontSize, onValueChange = { fontSize = it }, valueRange = 15f..30f)
+                            }
                         }
                     },
                     confirmButton = { TextButton(onClick = { showMenu = false }) { Text("Done") } }
@@ -1203,6 +1375,7 @@ internal fun BooksTool(onBack: () -> Unit) {
                     }
                 }
             }
+        }
         }
     }
 

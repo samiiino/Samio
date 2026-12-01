@@ -136,7 +136,9 @@ internal fun decodeWallpaperForScreen(
 
     val options = BitmapFactory.Options().apply {
         inSampleSize = sampleSize
-        inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+        // Low-end mode keeps wallpapers at 16 bits per pixel: half the memory of ARGB_8888.
+        inPreferredConfig = if (PerformanceMode.lowEnd) android.graphics.Bitmap.Config.RGB_565
+        else android.graphics.Bitmap.Config.ARGB_8888
     }
     val bitmap = context.contentResolver.openInputStream(uri)?.use { input ->
         BitmapFactory.decodeStream(input, null, options)
