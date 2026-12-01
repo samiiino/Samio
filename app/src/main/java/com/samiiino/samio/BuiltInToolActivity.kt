@@ -29,6 +29,19 @@ internal class BuiltInToolActivity : ComponentActivity() {
             return
         }
 
+        @Suppress("DEPRECATION")
+        setTaskDescription(
+            android.app.ActivityManager.TaskDescription(
+                when (tool) {
+                    BuiltInTool.NOTES -> "Samio Notes"
+                    BuiltInTool.CALCULATOR -> "Samio Calculator"
+                    BuiltInTool.CALENDAR -> "Samio Calendar"
+                    BuiltInTool.UNIT_CONVERTER -> "Samio Converter"
+                    BuiltInTool.BOOKS -> "Samio Reader"
+                }
+            )
+        )
+
         val preferences = LauncherPreferences.load(
             getSharedPreferences(SAMIO_PREFERENCES_NAME, MODE_PRIVATE)
         )

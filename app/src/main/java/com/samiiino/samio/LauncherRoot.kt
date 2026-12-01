@@ -514,6 +514,22 @@ internal fun SamioRoot() {
         }
     }
 
+    // The Home button always returns to the Home page, like a normal launcher. Setup is the
+    // exception: choosing the default Home app sends this same intent mid-flow.
+    val homeIntentTick = HomeIntentSignal.tick.value
+    var handledHomeTick by remember { mutableStateOf(homeIntentTick) }
+    LaunchedEffect(homeIntentTick) {
+        if (homeIntentTick != handledHomeTick) {
+            handledHomeTick = homeIntentTick
+            if (screen != LauncherScreen.ONBOARDING) {
+                settingsOpenedFromApps = false
+                settingsOpenedFromWidget = false
+                screen = LauncherScreen.HOME
+                if (pagerState.currentPage != homePageIndex) pagerState.scrollToPage(homePageIndex)
+            }
+        }
+    }
+
     BackHandler(
         enabled = screen == LauncherScreen.SETTINGS || screen == LauncherScreen.WEATHER ||
             screen == LauncherScreen.APPS || screen == LauncherScreen.WIDGET

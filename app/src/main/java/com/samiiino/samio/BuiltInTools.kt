@@ -38,9 +38,13 @@ internal fun launchBuiltInTool(context: Context, tool: BuiltInTool) {
     val options = runCatching {
         android.app.ActivityOptions.makeCustomAnimation(context, R.anim.samio_open_enter, R.anim.samio_open_exit).toBundle()
     }.getOrNull()
+    // Each tool opens in its own task, like a separate app: it has its own Recents card and
+    // pressing Home returns to the launcher instead of reopening the tool on top of it.
     context.startActivity(
         Intent(context, BuiltInToolActivity::class.java)
-            .putExtra(EXTRA_BUILT_IN_TOOL, tool.name),
+            .setData(android.net.Uri.parse("samio://tool/${tool.name.lowercase()}"))
+            .putExtra(EXTRA_BUILT_IN_TOOL, tool.name)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT),
         options
     )
 }

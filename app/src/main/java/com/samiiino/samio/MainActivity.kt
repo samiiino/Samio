@@ -12,6 +12,11 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
+/** Bumped each time the system sends the Home button intent to the launcher. */
+internal object HomeIntentSignal {
+    val tick = androidx.compose.runtime.mutableStateOf(0)
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         enableEdgeToEdge()
@@ -38,6 +43,15 @@ class MainActivity : ComponentActivity() {
         }
         window.setBackgroundDrawable(ColorDrawable(launchBackgroundColor))
         setContent { SamioRoot() }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        // Pressing Home from another app (or while in Settings) should always land on Home.
+        if (intent.hasCategory(android.content.Intent.CATEGORY_HOME)) {
+            HomeIntentSignal.tick.value = HomeIntentSignal.tick.value + 1
+        }
     }
 
     override fun onResume() {
