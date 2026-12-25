@@ -282,7 +282,7 @@ internal fun AppsScreen(
             )
             if (!app.isSystem) {
                 DropdownMenuItem(
-                    text = { Text("Uninstall") },
+                    text = { Text(if (app.packageName.startsWith(SHORTCUT_PREFIX)) "Remove shortcut" else "Uninstall") },
                     onClick = {
                         selectedApp = null
                         requestUninstall(context, app)
@@ -926,6 +926,14 @@ private fun DrawerAppItem(
 }
 
 internal fun openApplicationInfo(context: Context, app: LauncherApp) {
+    if (app.packageName.startsWith(SHORTCUT_PREFIX)) {
+        val source = app.packageName.removePrefix(SHORTCUT_PREFIX).substringBefore('/')
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$source"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        return
+    }
     val intent = Intent(
         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
         Uri.parse("package:${app.packageName}")
@@ -934,6 +942,11 @@ internal fun openApplicationInfo(context: Context, app: LauncherApp) {
 }
 
 internal fun requestUninstall(context: Context, app: LauncherApp) {
+    if (app.packageName.startsWith(SHORTCUT_PREFIX)) {
+        ShortcutStore.remove(context, app.packageName)
+        android.widget.Toast.makeText(context, "Shortcut removed.", android.widget.Toast.LENGTH_SHORT).show()
+        return
+    }
     if (app.isSystem) return
     val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}"))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

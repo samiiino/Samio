@@ -164,11 +164,16 @@ internal fun loadLauncherApps(context: Context): List<LauncherApp> {
                 versionCode = versionCode
             )
         }
-        .sortedBy { it.label.lowercase(Locale.getDefault()) }
         .toList()
+        .plus(ShortcutStore.asLauncherApps(context))
+        .sortedBy { it.label.lowercase(Locale.getDefault()) }
 }
 
 internal fun launchApp(context: Context, app: LauncherApp) {
+    if (app.packageName.startsWith(SHORTCUT_PREFIX)) {
+        launchPinnedShortcut(context, app)
+        return
+    }
     val intent = Intent(Intent.ACTION_MAIN)
         .addCategory(Intent.CATEGORY_LAUNCHER)
         .setClassName(app.packageName, app.activityName)

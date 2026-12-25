@@ -88,6 +88,17 @@
         </activity>
 
         <activity
+            android:name=".PinShortcutRequestActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.samio">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:name=".BuiltInToolActivity"
             android:exported="false"
             android:theme="@style/Theme.samio"

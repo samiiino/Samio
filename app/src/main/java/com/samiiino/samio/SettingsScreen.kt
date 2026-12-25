@@ -99,6 +99,41 @@ internal fun SettingsScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var selectedCategory by remember { mutableStateOf<SettingsCategory?>(null) }
+    val backupExportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val ok = runCatching {
+                val text = createSettingsBackup(context)
+                context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }
+            }.isSuccess
+            android.widget.Toast.makeText(
+                context,
+                if (ok) "Backup saved." else "Could not save the backup.",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+    val backupImportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val result = runCatching {
+                val text = context.contentResolver.openInputStream(uri)!!.use { String(it.readBytes()) }
+                restoreSettingsBackup(context, text)
+            }
+            result.onSuccess {
+                android.widget.Toast.makeText(context, "Restored $it settings. Restarting…", android.widget.Toast.LENGTH_SHORT).show()
+                onRestartLauncher()
+            }.onFailure {
+                android.widget.Toast.makeText(
+                    context,
+                    it.message ?: "Could not restore the backup.",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
     var openDialog by remember { mutableStateOf("") }
     var newFolderName by remember { mutableStateOf("") }
     var manageFolderName by remember { mutableStateOf<String?>(null) }
@@ -1090,6 +1125,25 @@ internal fun SettingsScreen(
                     }
 
                     SettingsCategory.ABOUT -> {
+                        SettingsGroup(
+                            "Backup & restore",
+                            "Save your launcher setup to a file and bring it back after a reinstall or on a new phone."
+                        ) {
+                            SettingAction(
+                                "Back up settings",
+                                "Saves appearance, layout, favourites, folders, hidden apps, renamed apps and shortcuts to a .json file.",
+                                "Back up"
+                            ) {
+                                backupExportLauncher.launch("samio-backup.json")
+                            }
+                            SettingAction(
+                                "Restore settings",
+                                "Replaces the current settings with a backup file, then restarts Samio. Custom wallpaper images and fonts are not inside the file; pick them again if they do not load.",
+                                "Restore"
+                            ) {
+                                backupImportLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                            }
+                        }
                         SettingsGroup("Samio") {
                             Text(
                                 "A minimalist, text-first Android launcher.",

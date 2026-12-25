@@ -415,7 +415,8 @@ internal fun SamioRoot() {
         }
     }
 
-    LaunchedEffect(Unit) {
+    // Reload the list when the user pins or removes a shortcut (for example from a browser).
+    LaunchedEffect(ShortcutStore.revision) {
         val loadedApps = loadSortedLauncherApps(context, appNameOverrides)
         apps = loadedApps
         syncAvailableFavorites(loadedApps)

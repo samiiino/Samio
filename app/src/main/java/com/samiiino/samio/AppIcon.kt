@@ -32,6 +32,13 @@ import kotlinx.coroutines.withContext
 
 internal data class IconPackInfo(val packageName: String, val label: String)
 
+// Bumped whenever a package changes, so icons already on screen reload instead of keeping the old bitmap.
+private val iconRevisions = androidx.compose.runtime.mutableStateMapOf<String, Int>()
+private var globalIconRevision by mutableStateOf(0)
+
+private fun iconRevisionOf(packageName: String): Int =
+    (iconRevisions[packageName] ?: 0) + globalIconRevision
+
 private val iconPackActions = listOf(
     "org.adw.launcher.THEMES",
     "com.novalauncher.THEME",
@@ -124,7 +131,8 @@ internal fun AppIcon(
     val context = androidx.compose.ui.platform.LocalContext.current
     // Icon packs bring their own artwork, so the built-in shapes only apply to system icons.
     val shape = if (iconPack == "system") iconShape else "original"
-    val loadKey = "${app.packageName}/${app.activityName}@${app.versionCode}|$shape|$iconPack"
+    val revision = iconRevisionOf(app.packageName)
+    val loadKey = "${app.packageName}/${app.activityName}@${app.versionCode}|$shape|$iconPack#$revision"
     // A cache hit is shown on the very first frame, which avoids flicker while scrolling.
     var image by remember(loadKey) {
         mutableStateOf(peekCachedAppIconBitmap(app, iconPack, shape)?.asImageBitmap())
@@ -223,6 +231,9 @@ private fun loadIconPackMappings(context: Context, packageName: String): Map<Str
 
 private fun resolveAppDrawable(context: Context, app: LauncherApp, iconPack: String): Drawable? {
     val pm = context.packageManager
+    if (app.packageName.startsWith(SHORTCUT_PREFIX)) {
+        return ShortcutStore.loadIcon(context, app.packageName)
+    }
     if (iconPack != "system") {
         val packed = runCatching {
             val drawableName = loadIconPackMappings(context, iconPack)[appKey(app)]
@@ -236,7 +247,11 @@ private fun resolveAppDrawable(context: Context, app: LauncherApp, iconPack: Str
         }.getOrNull()
         if (packed != null) return packed
     }
-    return runCatching { pm.getApplicationIcon(app.packageName) }.getOrNull()
+    // Use the launcher activity's own icon first: apps that switch icons through activity
+    // aliases change this one, while the application-level icon stays on the old artwork.
+    return runCatching {
+        pm.getActivityIcon(android.content.ComponentName(app.packageName, app.activityName))
+    }.getOrNull() ?: runCatching { pm.getApplicationIcon(app.packageName) }.getOrNull()
 }
 
 private fun componentKey(component: String?): String? {
@@ -261,7 +276,7 @@ private val appIconBitmapCache = object : LruCache<String, Bitmap>(8 * 1024 * 10
 }
 
 private fun iconCacheKey(app: LauncherApp, iconPack: String, shape: String): String =
-    "${app.packageName}/${app.activityName}@${app.versionCode}|$shape|$iconPack"
+    "${app.packageName}/${app.activityName}@${app.versionCode}|$shape|$iconPack#${iconRevisionOf(app.packageName)}"
 
 internal fun peekCachedAppIconBitmap(app: LauncherApp, iconPack: String, shape: String): Bitmap? =
     appIconBitmapCache.get(iconCacheKey(app, iconPack, shape))
@@ -292,12 +307,14 @@ internal fun invalidateAppIconCaches(packageName: String?) {
     if (packageName.isNullOrBlank()) {
         appIconBitmapCache.evictAll()
         synchronized(iconPackMappings) { iconPackMappings.clear() }
+        globalIconRevision++
         return
     }
+    iconRevisions[packageName] = (iconRevisions[packageName] ?: 0) + 1
 
     synchronized(appIconBitmapCache) {
         val keys = appIconBitmapCache.snapshot().keys.filter {
-            it.startsWith("$packageName/") || it.endsWith("|$packageName")
+            it.startsWith("$packageName/") || it.contains("|$packageName#")
         }
         keys.forEach { appIconBitmapCache.remove(it) }
     }
