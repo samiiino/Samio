@@ -100,12 +100,17 @@ internal fun SettingsScreen(
 
     var selectedCategory by remember { mutableStateOf<SettingsCategory?>(null) }
     val backupExportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
         if (uri != null) {
             val ok = runCatching {
-                val text = createSettingsBackup(context)
-                context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }
+                context.contentResolver.openOutputStream(uri, "wt")!!.use { out ->
+                    if (uri.toString().endsWith(".json")) {
+                        out.write(createSettingsBackup(context).toByteArray())
+                    } else {
+                        writeFullBackup(context, out)
+                    }
+                }
             }.isSuccess
             android.widget.Toast.makeText(
                 context,
@@ -119,8 +124,7 @@ internal fun SettingsScreen(
     ) { uri ->
         if (uri != null) {
             val result = runCatching {
-                val text = context.contentResolver.openInputStream(uri)!!.use { String(it.readBytes()) }
-                restoreSettingsBackup(context, text)
+                context.contentResolver.openInputStream(uri)!!.use { restoreBackup(context, it) }
             }
             result.onSuccess {
                 android.widget.Toast.makeText(context, "Restored $it settings. Restarting…", android.widget.Toast.LENGTH_SHORT).show()
@@ -1130,18 +1134,25 @@ internal fun SettingsScreen(
                             "Save your launcher setup to a file and bring it back after a reinstall or on a new phone."
                         ) {
                             SettingAction(
-                                "Back up settings",
-                                "Saves appearance, layout, favourites, folders, hidden apps, renamed apps and shortcuts to a .json file.",
+                                "Full backup",
+                                "One file with your settings, favourites, folders, hidden and renamed apps, shortcuts, notes, tasks, custom wallpaper and font.",
                                 "Back up"
                             ) {
-                                backupExportLauncher.launch("samio-backup.json")
+                                backupExportLauncher.launch("samio-backup.zip")
+                            }
+                            SettingAction(
+                                "Settings only",
+                                "A small .json file with just the launcher settings.",
+                                "Back up"
+                            ) {
+                                backupExportLauncher.launch("samio-settings.json")
                             }
                             SettingAction(
                                 "Restore settings",
-                                "Replaces the current settings with a backup file, then restarts Samio. Custom wallpaper images and fonts are not inside the file; pick them again if they do not load.",
+                                "Replaces your current settings (and notes and tasks, if the file has them) with a backup, then restarts Samio. Works with full and settings-only backups.",
                                 "Restore"
                             ) {
-                                backupImportLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                                backupImportLauncher.launch(arrayOf("application/zip", "application/json", "text/plain", "application/octet-stream"))
                             }
                         }
                         SettingsGroup("Samio") {
