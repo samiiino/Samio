@@ -103,7 +103,7 @@ private fun applyPrefs(prefs: SharedPreferences, values: JSONObject, excluded: S
 // Extra stores that go into a full backup, next to the launcher settings.
 private val extraPrefStores = listOf("samio_notes", "samio_local_tasks")
 // Private folders (under filesDir) bundled into a full backup.
-private val backupFileFolders = listOf("wallpapers", "fonts", "notes-import", "shortcut_icons")
+private val backupFileFolders = listOf("wallpapers", "fonts", "notes-import", "shortcut_icons", "custom_icons")
 private const val MAX_BACKUP_FILE_BYTES = 40L * 1024 * 1024
 
 /** Full backup: settings plus notes, tasks, the custom wallpaper, custom font and note images. */

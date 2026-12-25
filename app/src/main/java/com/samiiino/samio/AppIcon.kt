@@ -231,6 +231,7 @@ private fun loadIconPackMappings(context: Context, packageName: String): Map<Str
 
 private fun resolveAppDrawable(context: Context, app: LauncherApp, iconPack: String): Drawable? {
     val pm = context.packageManager
+    CustomIcons.load(context, app.packageName)?.let { return it }
     if (app.packageName.startsWith(SHORTCUT_PREFIX)) {
         return ShortcutStore.loadIcon(context, app.packageName)
     }

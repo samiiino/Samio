@@ -242,54 +242,46 @@ internal fun AppsScreen(
     val installedRows = remember(filtered, columns) {
         if (columns > 1) filtered.chunked(columns) else emptyList()
     }
-    val appMenu: @Composable (LauncherApp) -> Unit = { app ->
-        DropdownMenu(
-            expanded = selectedApp?.packageName == app.packageName,
-            onDismissRequest = { selectedApp = null }
-        ) {
-            DropdownMenuItem(
-                text = { Text("Open") },
-                onClick = { selectedApp = null; onLaunch(app) }
-            )
-            DropdownMenuItem(
-                text = { Text("Rename") },
-                onClick = {
-                    renameValue = app.label
-                    renamingApp = app
-                    selectedApp = null
-                }
-            )
-            DropdownMenuItem(
-                text = {
-                    Text(if (app.packageName in favorites) "Remove from favourites" else "Add to favourites")
-                },
-                onClick = { selectedApp = null; onToggleFavorite(app.packageName) }
-            )
-            DropdownMenuItem(
-                text = { Text("Add to Folders") },
-                onClick = { selectedFolderApp = app; selectedApp = null }
-            )
-            DropdownMenuItem(
-                text = { Text("Hide from launcher") },
-                onClick = { selectedApp = null; onToggleHidden(app.packageName) }
-            )
-            DropdownMenuItem(
-                text = { Text("App info") },
-                onClick = {
-                    selectedApp = null
-                    openApplicationInfo(context, app)
-                }
-            )
-            if (!app.isSystem) {
-                DropdownMenuItem(
-                    text = { Text(if (app.packageName.startsWith(SHORTCUT_PREFIX)) "Remove shortcut" else "Uninstall") },
-                    onClick = {
-                        selectedApp = null
-                        requestUninstall(context, app)
-                    }
-                )
-            }
+    // The per-app menu is one bottom sheet shown below, so rows no longer host their own popup.
+    val appMenu: @Composable (LauncherApp) -> Unit = { _ -> }
+    var customIconTarget by remember { mutableStateOf<LauncherApp?>(null) }
+    val iconPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri ->
+        val target = customIconTarget
+        customIconTarget = null
+        if (uri != null && target != null) {
+            val ok = CustomIcons.save(context, target.packageName, uri)
+            android.widget.Toast.makeText(
+                context,
+                if (ok) "Icon changed." else "Could not use that image.",
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
         }
+    }
+    selectedApp?.let { app ->
+        AppOptionsSheet(
+            app = app,
+            iconPack = preferences.iconPack,
+            iconShape = preferences.iconShape,
+            isFavorite = app.packageName in favorites,
+            hasCustomIcon = CustomIcons.has(context, app.packageName),
+            isShortcut = app.packageName.startsWith(SHORTCUT_PREFIX),
+            canUninstall = !app.isSystem,
+            onDismiss = { selectedApp = null },
+            onOpen = { selectedApp = null; onLaunch(app) },
+            onFavorite = { selectedApp = null; onToggleFavorite(app.packageName) },
+            onHide = { selectedApp = null; onToggleHidden(app.packageName) },
+            onRename = { renameValue = app.label; renamingApp = app; selectedApp = null },
+            onChangeIcon = { customIconTarget = app; selectedApp = null; iconPicker.launch("image/*") },
+            onResetIcon = {
+                selectedApp = null
+                CustomIcons.remove(context, app.packageName)
+            },
+            onFolder = { selectedFolderApp = app; selectedApp = null },
+            onInfo = { selectedApp = null; openApplicationInfo(context, app) },
+            onUninstall = { selectedApp = null; requestUninstall(context, app) }
+        )
     }
     LaunchedEffect(isActive, preferences.autoLaunchKeyboard, preferences.showSearchBar) {
         if (isActive && preferences.autoLaunchKeyboard && preferences.showSearchBar) {
