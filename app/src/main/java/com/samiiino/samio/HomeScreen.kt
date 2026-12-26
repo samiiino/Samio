@@ -217,6 +217,15 @@ internal fun HomeScreen(
         }
     }
 
+    val dockMode = preferences.favoritesStyle == "dock"
+    val dockApps = remember(visibleFavorites, homeItemOrder) {
+        val ids = visibleFavorites.map { it.packageName }
+        val existing = homeItemOrder.filter { it in ids }
+        (existing + ids.filterNot { it in existing }).distinct()
+            .mapNotNull { id -> visibleFavorites.firstOrNull { it.packageName == id } }
+            .take(6)
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier.fillMaxSize()
             .background(background)
@@ -323,7 +332,7 @@ internal fun HomeScreen(
         val favoriteTextColor = labelTextColor(preferences.labelColor, primaryText)
         val favoriteTextWeight = labelFontWeight(preferences.labelWeight)
         Spacer(Modifier.height(homeVerticalGap))
-        orderedMainItemIds.forEach { itemId ->
+        (if (dockMode) emptyList() else orderedMainItemIds).forEach { itemId ->
             val app = favoriteAppsByPackage[itemId]
             val label = app?.label.orEmpty()
             key(itemId) {
@@ -553,7 +562,17 @@ internal fun HomeScreen(
                 )
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (dockMode) 120.dp else 14.dp))
+    }
+    if (dockMode) {
+        HomeDock(
+            apps = dockApps,
+            preferences = preferences,
+            onLaunch = onLaunch,
+            onToggleFavorite = onToggleFavorite,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+    }
     }
 }
 

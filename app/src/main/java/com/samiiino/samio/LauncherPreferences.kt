@@ -43,7 +43,8 @@ internal data class LauncherPreferences(
     val clockWeight: String = "light",
     val clockAlign: String = "start",
     val clockAccent: Boolean = false,
-    val softCards: Boolean = true,
+    val softCards: Boolean = false,
+    val favoritesStyle: String = "dock",
     val clockCard: Boolean = false,
     val showSettingsButton: Boolean = true,
     val showMusic: Boolean = true,
@@ -107,7 +108,8 @@ internal data class LauncherPreferences(
             .putString("clock_weight", normalizeClockWeight(clockWeight))
             .putString("clock_align", normalizeClockAlign(clockAlign))
             .putBoolean("clock_accent", clockAccent)
-            .putBoolean("soft_cards", softCards)
+            .putBoolean("home_cards", softCards)
+            .putString("favorites_style", favoritesStyle)
             .putBoolean("clock_card", clockCard)
             .putBoolean("show_settings_button", showSettingsButton)
             .putBoolean("show_music", showMusic)
@@ -236,7 +238,8 @@ internal data class LauncherPreferences(
                 clockWeight = normalizeClockWeight(p.getString("clock_weight", "light") ?: "light"),
                 clockAlign = normalizeClockAlign(p.getString("clock_align", "start") ?: "start"),
                 clockAccent = p.getBoolean("clock_accent", false),
-                softCards = p.getBoolean("soft_cards", true),
+                softCards = p.getBoolean("home_cards", false),
+                favoritesStyle = if (p.getString("favorites_style", "dock") == "list") "list" else "dock",
                 clockCard = p.getBoolean("clock_card", false),
                 showSettingsButton = p.getBoolean("show_settings_button", true),
                 showMusic = p.getBoolean("show_music", true),

@@ -341,10 +341,18 @@ internal fun SettingsScreen(
             } else {
                 when (selectedCategory) {
                     SettingsCategory.THEME -> {
+                        SettingsGroup("Home favourites") {
+                            ChoiceRow(
+                                "Favourites style",
+                                preferences.favoritesStyle,
+                                listOf("dock" to "Icon dock", "list" to "Text list"),
+                                "Dock pins up to 6 icons to the bottom of Home. The list shows names, in order."
+                            ) { onPreferencesChange(preferences.copy(favoritesStyle = it)) }
+                        }
                         SettingsGroup("Card style") {
                             SettingToggle(
                                 "Soft cards",
-                                "Rounded card backgrounds behind favourites and app drawer rows",
+                                "Rounded card backgrounds behind favourites on Home",
                                 preferences.softCards
                             ) { onPreferencesChange(preferences.copy(softCards = it)) }
                             SettingToggle(

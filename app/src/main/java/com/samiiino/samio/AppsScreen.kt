@@ -426,8 +426,7 @@ internal fun AppsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = { onLaunch(app) },
                             onLongClick = { if (!app.packageName.startsWith("internal:")) selectedApp = app },
-                            menu = { appMenu(app) },
-                            softCard = preferences.softCards
+                            menu = { appMenu(app) }
                         )
                     }
                 } else {
@@ -452,8 +451,7 @@ internal fun AppsScreen(
                                     modifier = Modifier.weight(1f),
                                     onClick = { onLaunch(app) },
                                     onLongClick = { if (!app.packageName.startsWith("internal:")) selectedApp = app },
-                                    menu = { appMenu(app) },
-                            softCard = preferences.softCards
+                                    menu = { appMenu(app) }
                                 )
                             }
                             // Keep the last row's cells the same width as the rows above it.
