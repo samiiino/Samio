@@ -184,6 +184,7 @@ internal fun AppsScreen(
     var searchFocused by remember { mutableStateOf(false) }
     val searchColor = if (searchFocused || query.isNotEmpty()) mainText else secondary.copy(alpha = 0.65f)
     val allAlphabetLetters = remember { listOf("#") + ('A'..'Z').map(Char::toString) }
+    val view = androidx.compose.ui.platform.LocalView.current
     var scrubberProgress by remember { mutableStateOf<Float?>(null) }
     var scrubberScrollJob by remember { mutableStateOf<Job?>(null) }
     val firstIndexByLetter = remember(filtered, filteredBuiltIns, filteredFolders, preferences.showBuiltInApps, searching, columns) {
@@ -501,18 +502,19 @@ internal fun AppsScreen(
                 BoxWithConstraints(
                     modifier = Modifier.align(Alignment.BottomEnd)
                         .padding(bottom = 48.dp)
-                        .fillMaxHeight(0.56f)
+                        .fillMaxHeight(0.68f)
                         .width(116.dp)
                 ) {
+                    // One mapping for touch, highlight and bubble: the letter slot under the finger.
+                    val activeIndex = scrubberProgress?.let {
+                        (it * alphabetLetters.size).toInt().coerceIn(0, alphabetLetters.lastIndex)
+                    }
                     val animatedProgress by animateFloatAsState(
-                        targetValue = scrubberProgress ?: 0f,
+                        targetValue = activeIndex?.let { (it + 0.5f) / alphabetLetters.size } ?: 0f,
                         animationSpec = if (preferences.lowEndMode) snap() else spring(dampingRatio = 0.72f, stiffness = 520f),
                         label = "alphabet-scrubber-progress"
                     )
                     val maxBellOffset = 78.dp
-                    val activeIndex = scrubberProgress?.let {
-                        (it * alphabetLetters.lastIndex).toInt().coerceIn(0, alphabetLetters.lastIndex)
-                    }
 
                     // Bell-curve wave: the selected letter travels furthest to the left,
                     // while neighbouring letters fan out by a Gaussian falloff.
@@ -573,7 +575,7 @@ internal fun AppsScreen(
                     // the visual bell-curve animation can expand horizontally to the left.
                     Box(
                         modifier = Modifier.align(Alignment.CenterEnd)
-                            .width(24.dp)
+                            .width(34.dp)
                             .fillMaxHeight()
                             .pointerInput(alphabetLetters, firstIndexByLetter) {
                                 fun letterAt(y: Float): String {
@@ -605,6 +607,9 @@ internal fun AppsScreen(
                                             val nextLetter = letterAt(change.position.y)
                                             if (nextLetter != lastLetter) {
                                                 lastLetter = nextLetter
+                                                if (!preferences.lowEndMode) {
+                                                    view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                                                }
                                                 scrollToLetter(nextLetter, false)
                                             }
                                             change.consume()
@@ -636,10 +641,7 @@ internal fun AppsScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                scrubberProgress?.let {
-                                    alphabetLetters[((it * alphabetLetters.lastIndex).toInt())
-                                        .coerceIn(0, alphabetLetters.lastIndex)]
-                                } ?: "",
+                                activeIndex?.let { alphabetLetters[it] } ?: "",
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 fontSize = 21.sp,
                                 lineHeight = 23.sp,
