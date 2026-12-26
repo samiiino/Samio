@@ -326,19 +326,33 @@ internal fun SettingsScreen(
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(start = 4.dp, top = 8.dp)
                     )
-                    entries.forEach { entry ->
-                        val (category, icon, title) = entry.first
-                        SettingsCategoryRow(
-                            icon = icon,
-                            title = title,
-                            description = entry.second,
-                            onClick = { selectedCategory = category }
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        entries.forEach { entry ->
+                            val (category, icon, title) = entry.first
+                            SettingsCategoryRow(
+                                icon = icon,
+                                title = title,
+                                description = entry.second,
+                                onClick = { selectedCategory = category }
+                            )
+                        }
                     }
                 }
             } else {
                 when (selectedCategory) {
                     SettingsCategory.THEME -> {
+                        SettingsGroup("Card style") {
+                            SettingToggle(
+                                "Soft cards",
+                                "Rounded card backgrounds behind favourites and app drawer rows",
+                                preferences.softCards
+                            ) { onPreferencesChange(preferences.copy(softCards = it)) }
+                            SettingToggle(
+                                "Clock card",
+                                "Put the Home clock and date on a soft card",
+                                preferences.clockCard
+                            ) { onPreferencesChange(preferences.copy(clockCard = it)) }
+                        }
                         SettingsGroup("Theme and color") {
                             ChoiceRow(
                                 "Theme mode",
@@ -1630,23 +1644,31 @@ private fun SettingsCategoryRow(
     onClick: () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp)
+        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)
+            .clip(RoundedCornerShape(LauncherShapeTokens.large))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(LauncherIconTokens.standard)
-        )
+        Box(
+            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(LauncherIconTokens.standard)
+            )
+        }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Light
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium
             )
             Text(
                 description,

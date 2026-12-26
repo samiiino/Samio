@@ -424,7 +424,8 @@ internal fun AppsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = { onLaunch(app) },
                             onLongClick = { if (!app.packageName.startsWith("internal:")) selectedApp = app },
-                            menu = { appMenu(app) }
+                            menu = { appMenu(app) },
+                            softCard = preferences.softCards
                         )
                     }
                 } else {
@@ -449,7 +450,8 @@ internal fun AppsScreen(
                                     modifier = Modifier.weight(1f),
                                     onClick = { onLaunch(app) },
                                     onLongClick = { if (!app.packageName.startsWith("internal:")) selectedApp = app },
-                                    menu = { appMenu(app) }
+                                    menu = { appMenu(app) },
+                            softCard = preferences.softCards
                                 )
                             }
                             // Keep the last row's cells the same width as the rows above it.
@@ -849,7 +851,8 @@ private fun DrawerAppItem(
     modifier: Modifier,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    menu: @Composable () -> Unit
+    menu: @Composable () -> Unit,
+    softCard: Boolean = false
 ) {
     Box(modifier = modifier) {
         if (drawerIsGrid(layout)) {
@@ -884,10 +887,17 @@ private fun DrawerAppItem(
             }
         } else {
             Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                    .clip(RoundedCornerShape(LauncherShapeTokens.medium))
+                modifier = Modifier.fillMaxWidth()
+                    .then(if (softCard) Modifier.padding(vertical = 2.dp) else Modifier)
+                    .heightIn(min = 56.dp)
+                    .clip(RoundedCornerShape(LauncherShapeTokens.large))
+                    .then(
+                        if (softCard) Modifier.background(
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f)
+                        ) else Modifier
+                    )
                     .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = if (softCard) 14.dp else 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (showListIcon) {

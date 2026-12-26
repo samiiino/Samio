@@ -83,7 +83,17 @@ internal fun HomeHeader(
         "end" -> Alignment.End
         else -> Alignment.Start
     }
-    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = horizontalAlignment) {
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .then(
+                if (preferences.clockCard) {
+                    Modifier.clip(RoundedCornerShape(LauncherShapeTokens.extraLarge))
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.42f))
+                        .padding(horizontal = 18.dp, vertical = 12.dp)
+                } else Modifier
+            ),
+        horizontalAlignment = horizontalAlignment
+    ) {
     val locale = LocalConfiguration.current.locales[0]
     val day = today.format(DateTimeFormatter.ofPattern("EEEE", locale))
     val shortDate = today.format(DateTimeFormatter.ofPattern("EEEE, d MMM", locale))

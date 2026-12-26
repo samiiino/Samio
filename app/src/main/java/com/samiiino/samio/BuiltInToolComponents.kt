@@ -48,9 +48,9 @@ import androidx.compose.ui.unit.sp
 internal object LauncherShapeTokens {
     val extraSmall = 4.dp
     val small = 6.dp
-    val medium = 8.dp
-    val large = 12.dp
-    val extraLarge = 16.dp
+    val medium = 14.dp
+    val large = 20.dp
+    val extraLarge = 24.dp
     val pill = 24.dp
     val dialog = 28.dp
 }

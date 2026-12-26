@@ -330,6 +330,13 @@ internal fun HomeScreen(
                 Row(
                     modifier = Modifier.fillMaxWidth()
                         .alpha(if (draggingMainItem == itemId) 0.62f else 1f)
+                        .then(
+                            if (preferences.softCards) {
+                                Modifier.padding(vertical = 3.dp)
+                                    .clip(RoundedCornerShape(LauncherShapeTokens.large))
+                                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.42f))
+                            } else Modifier
+                        )
                         .combinedClickable(
                             onClick = { app?.let(onLaunch) },
                             onLongClick = {
@@ -340,7 +347,10 @@ internal fun HomeScreen(
                                 }
                             }
                         )
-                        .padding(vertical = HomeDesign.favoriteVerticalPadding),
+                        .padding(
+                            horizontal = if (preferences.softCards) 16.dp else 0.dp,
+                            vertical = HomeDesign.favoriteVerticalPadding
+                        ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (app != null && preferences.showAppIcons) {
