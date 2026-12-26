@@ -170,6 +170,14 @@ internal fun loadLauncherApps(context: Context): List<LauncherApp> {
 }
 
 internal fun launchApp(context: Context, app: LauncherApp) {
+    if (isAppLocked(context, app.packageName)) {
+        authenticate(context, "Unlock ${app.label}") { launchAppUnlocked(context, app) }
+        return
+    }
+    launchAppUnlocked(context, app)
+}
+
+private fun launchAppUnlocked(context: Context, app: LauncherApp) {
     if (app.packageName.startsWith(SHORTCUT_PREFIX)) {
         launchPinnedShortcut(context, app)
         return

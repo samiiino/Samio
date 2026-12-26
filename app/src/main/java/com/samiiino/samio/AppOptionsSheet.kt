@@ -34,6 +34,7 @@ internal fun AppOptionsSheet(
     isFavorite: Boolean,
     hasCustomIcon: Boolean,
     isShortcut: Boolean,
+    isLocked: Boolean,
     canUninstall: Boolean,
     onDismiss: () -> Unit,
     onOpen: () -> Unit,
@@ -43,6 +44,7 @@ internal fun AppOptionsSheet(
     onChangeIcon: () -> Unit,
     onResetIcon: () -> Unit,
     onFolder: () -> Unit,
+    onToggleLock: () -> Unit,
     onInfo: () -> Unit,
     onUninstall: () -> Unit
 ) {
@@ -93,6 +95,11 @@ internal fun AppOptionsSheet(
                 SheetRow("Change icon", "Pick any image as this app's icon", onChangeIcon)
                 if (hasCustomIcon) SheetRow("Reset icon", "Go back to the original icon", onResetIcon)
                 SheetRow("Add to folder", "Group it with other apps", onFolder)
+                SheetRow(
+                    if (isLocked) "Remove lock" else "Lock app",
+                    if (isLocked) "Stop asking for fingerprint, face or screen lock" else "Ask for fingerprint, face or screen lock before opening",
+                    onToggleLock
+                )
             }
             SheetCard {
                 SheetRow("App info", "System settings for this app", onInfo)

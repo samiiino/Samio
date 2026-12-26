@@ -267,6 +267,7 @@ internal fun AppsScreen(
             isFavorite = app.packageName in favorites,
             hasCustomIcon = CustomIcons.has(context, app.packageName),
             isShortcut = app.packageName.startsWith(SHORTCUT_PREFIX),
+            isLocked = isAppLocked(context, app.packageName),
             canUninstall = !app.isSystem,
             onDismiss = { selectedApp = null },
             onOpen = { selectedApp = null; onLaunch(app) },
@@ -279,6 +280,7 @@ internal fun AppsScreen(
                 CustomIcons.remove(context, app.packageName)
             },
             onFolder = { selectedFolderApp = app; selectedApp = null },
+            onToggleLock = { selectedApp = null; toggleAppLock(context, app.packageName, app.label) },
             onInfo = { selectedApp = null; openApplicationInfo(context, app) },
             onUninstall = { selectedApp = null; requestUninstall(context, app) }
         )
