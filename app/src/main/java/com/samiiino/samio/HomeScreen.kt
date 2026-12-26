@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -288,14 +289,16 @@ internal fun HomeScreen(
                         part.first,
                         color = primaryText,
                         fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = if (part.second) {
-                            Modifier.widthIn(max = 100.dp).clickable { onOpenWeather(weatherInfo ?: cachedWeather) }
+                        modifier = (if (part.second) {
+                            Modifier.widthIn(max = 120.dp).clip(RoundedCornerShape(50)).clickable { onOpenWeather(weatherInfo ?: cachedWeather) }
                         } else {
-                            Modifier.widthIn(max = 64.dp)
-                        }
+                            Modifier.widthIn(max = 84.dp).clip(RoundedCornerShape(50))
+                        }).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
                 if (preferences.showCalendarShortcut) {

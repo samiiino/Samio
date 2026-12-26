@@ -147,7 +147,7 @@ internal data class LauncherPreferences(
 
         private fun normalizeClockStyle(value: String): String = when (value) {
             "default", "compact", "date_focus", "split", "editorial", "digital", "vertical_stack", "binary_dot_minimal", "dual_bar", "text_clock",
-            "bold_block", "serif", "terminal", "analog", "week_dots" -> value
+            "bold_block", "serif", "terminal", "analog", "week_dots", "stack" -> value
             else -> "dot_matrix"
         }
 
@@ -172,6 +172,10 @@ internal data class LauncherPreferences(
         }
 
         fun load(p: SharedPreferences): LauncherPreferences {
+            // One-time switch to the bold stacked clock introduced with the Home redesign.
+            if (!p.getBoolean("design_v2_applied", false)) {
+                p.edit().putString("clock_style", "stack").putBoolean("design_v2_applied", true).apply()
+            }
             if (p.getInt("theme_mode_version", 0) < 1) {
                 val previousTheme = p.getString("theme_mode", "system") ?: "system"
                 p.edit()

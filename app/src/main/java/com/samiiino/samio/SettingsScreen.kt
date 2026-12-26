@@ -773,6 +773,7 @@ internal fun SettingsScreen(
                                 "Clock style",
                                 preferences.clockStyle,
                                 listOf(
+                                    "stack" to "Stacked Bold",
                                     "default" to "Default",
                                     "compact" to "Dot Matrix Compact",
                                     "date_focus" to "Date Focus",

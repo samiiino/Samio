@@ -216,6 +216,30 @@ internal fun HomeHeader(
                 }
             } else if (preferences.showDate) Text(shortDate, color = secondaryText, fontSize = HomeDesign.dateSize, lineHeight = HomeDesign.dateLineHeight, fontFamily = fontFamily, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = dateModifier)
         }
+        "stack" -> {
+            val parts = timeText.split(':')
+            val hours = parts.firstOrNull().orEmpty().trim()
+            val rest = parts.getOrNull(1).orEmpty()
+            val minutes = rest.take(2)
+            val suffix = rest.drop(2).trim()
+            val big = (if (preferences.clockSize > 0) preferences.clockSize else 96).sp
+            val tight = big * 0.88f
+            if (preferences.showClock) {
+                Column(modifier = clockModifier, horizontalAlignment = horizontalAlignment) {
+                    Text(hours, color = primaryText, fontSize = big, lineHeight = tight, letterSpacing = (-3).sp, fontWeight = FontWeight.Black, fontFamily = interFont, maxLines = 1, softWrap = false)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(minutes, color = MaterialTheme.colorScheme.primary, fontSize = big, lineHeight = tight, letterSpacing = (-3).sp, fontWeight = FontWeight.Black, fontFamily = interFont, maxLines = 1, softWrap = false)
+                        if (suffix.isNotEmpty()) {
+                            Text(suffix.uppercase(), color = secondaryText, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = interFont, modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
+                        }
+                    }
+                }
+            }
+            if (preferences.showDate) {
+                Spacer(Modifier.height(10.dp))
+                Text(shortDate.uppercase(locale), color = secondaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp, fontFamily = interFont, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = dateModifier)
+            }
+        }
         "week_dots" -> {
             if (preferences.showClock) Text(timeText, color=clockColor, fontSize=clockSizeSp, lineHeight=clockLineSp, letterSpacing=(-0.6).sp, fontWeight=clockWeight, fontFamily = fontFamily, maxLines=1, softWrap=false, modifier=clockModifier)
             if (preferences.showDate) {
